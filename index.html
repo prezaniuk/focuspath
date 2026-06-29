@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FocusPath - Cloud v4</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <style>
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans antialiased pb-28">
+
+    <header class="bg-slate-800/50 backdrop-blur-md sticky top-0 z-50 border-b border-slate-700/60 px-4 py-4 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold tracking-tight text-emerald-400 flex items-center gap-2">
+                <i data-lucide="target" class="w-6 h-6"></i> FocusPath
+            </h1>
+            <p class="text-xs text-slate-400">Dados Nuvem Google Drive</p>
+        </div>
+        <button id="btnCloud" onclick="inicializarSincronizacaoDrive()" class="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-amber-400 transition-colors">
+            <i data-lucide="cloud-off" class="w-4 h-4"></i> Conectar Drive
+        </button>
+    </header>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-slate-800/90 backdrop-blur-lg border-t border-slate-700 z-50 max-w-md mx-auto rounded-t-2xl shadow-2xl flex justify-around py-3 px-2">
+        <button onclick="mudarAba('hoje')" id="tab-hoje" class="flex flex-col items-center gap-1 text-emerald-400 font-medium text-xs transition-colors">
+            <i data-lucide="check-square" class="w-5 h-5"></i> Hoje
+        </button>
+        <button onclick="mudarAba('dashboard')" id="tab-dashboard" class="flex flex-col items-center gap-1 text-slate-400 font-medium text-xs transition-colors">
+            <i data-lucide="bar-chart-3" class="w-5 h-5"></i> Estatísticas
+        </button>
+        <button onclick="mudarAba('historico')" id="tab-historico" class="flex flex-col items-center gap-1 text-slate-400 font-medium text-xs transition-colors">
+            <i data-lucide="calendar" class="w-5 h-5"></i> Histórico
+        </button>
+    </nav>
+
+    <main class="max-w-md mx-auto px-4 mt-4">
+
+        <section id="conteudo-hoje" class="space-y-4">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-100">Objetivos de Hoje</h2>
+                    <p class="text-xs text-slate-400" id="data-atual-txt"></p>
+                </div>
+                <button onclick="abrirModalNovaMeta()" class="text-xs bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1 shadow-lg shadow-emerald-500/10">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Adicionar
+                </button>
+            </div>
+            <div id="lista-metas" class="space-y-3 pt-2"></div>
+        </section>
+
+        <section id="conteudo-dashboard" class="hidden space-y-4">
+            <h2 class="text-lg font-bold text-slate-100 flex items-center gap-2">
+                <i data-lucide="bar-chart-3" class="w-5 h-5 text-emerald-400"></i> Análise de Desempenho
+            </h2>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 text-center shadow-lg">
+                    <span class="text-xs text-slate-400 block mb-1">Taxa de Sucesso Geral</span>
+                    <span id="taxa-sucesso" class="text-2xl font-black text-emerald-400">0%</span>
+                </div>
+                <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 text-center shadow-lg">
+                    <span class="text-xs text-slate-400 block mb-1">Recorde de Streak</span>
+                    <span id="maior-streak" class="text-2xl font-black text-amber-400">0 dias</span>
+                </div>
+            </div>
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-lg">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Progresso dos Últimos 7 Dias</h3>
+                <div id="chart-progresso" class="w-full h-44 bg-slate-900/40 rounded-xl border border-slate-700/40"></div>
+            </div>
+        </section>
+
+        <section id="conteudo-historico" class="hidden space-y-4">
+            <div class="flex justify-between items-center">
+                <h2 class="text-lg font-bold text-slate-100 flex items-center gap-2">
+                    <i data-lucide="calendar" class="w-5 h-5 text-emerald-400"></i> Calendário de Consistência
+                </h2>
+                <span id="nome-meta-calendario" onclick="limparFiltroCalendario()" class="text-xs font-bold text-slate-300 bg-slate-800 border border-slate-700 px-2.5 py-1 rounded-full cursor-pointer hover:bg-slate-700 transition-colors">Filtro: Geral</span>
+            </div>
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-lg space-y-3">
+                <div class="calendar-grid text-center text-[11px] font-bold text-slate-500">
+                    <div>DOM</div><div>SEG</div><div>TER</div><div>QUA</div><div>QUI</div><div>SEX</div><div>SÁB</div>
+                </div>
+                <div id="calendar-days" class="calendar-grid"></div>
+            </div>
+            <div class="space-y-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Selecione para isolar no calendário:</h3>
+                <div id="lista-filtros-meta" class="flex gap-2 overflow-x-auto no-scrollbar py-1"></div>
+            </div>
+        </section>
+    </main>
+
+    <div id="modal-meta" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+            <h3 class="text-lg font-bold text-slate-100 flex items-center gap-2">
+                <i data-lucide="target" class="w-5 h-5 text-emerald-400"></i> Novo Objetivo
+            </h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs text-slate-400 font-medium mb-1">Nome da Meta</label>
+                    <input type="text" id="meta-nome" placeholder="Ex: Ler, Academia..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 font-medium mb-1">Tipo de Meta</label>
+                    <select id="meta-tipo" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                        <option value="habito">Sim / Não (Hábito Diário)</option>
+                        <option value="numerica">Quantidade Numérica (Alvo)</option>
+                    </select>
+                </div>
+                <div id="campo-meta-alvo" class="hidden">
+                    <label class="block text-xs text-slate-400 font-medium mb-1">Meta Diária</label>
+                    <input type="number" id="meta-alvo" value="1" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 font-medium mb-2">Cor Identificadora</label>
+                    <div class="flex gap-3 justify-between">
+                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#34d399" checked class="hidden peer"><div class="w-6 h-6 rounded-full bg-emerald-400 border-2 border-transparent peer-checked:border-white"></div></label>
+                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#60a5fa" class="hidden peer"><div class="w-6 h-6 rounded-full bg-blue-400 border-2 border-transparent peer-checked:border-white"></div></label>
+                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#f472b6" class="hidden peer"><div class="w-6 h-6 rounded-full bg-pink-400 border-2 border-transparent peer-checked:border-white"></div></label>
+                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#fbbf24" class="hidden peer"><div class="w-6 h-6 rounded-full bg-amber-400 border-2 border-transparent peer-checked:border-white"></div></label>
+                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#a78bfa" class="hidden peer"><div class="w-6 h-6 rounded-full bg-purple-400 border-2 border-transparent peer-checked:border-white"></div></label>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 text-sm font-semibold pt-2">
+                <button onclick="fecharModalNovaMeta()" class="bg-slate-700 text-slate-300 px-4 py-2 rounded-lg hover:bg-slate-600 transition-colors">Cancelar</button>
+                <button onclick="salvarNovaMeta()" class="bg-emerald-500 text-slate-950 px-4 py-2 rounded-lg hover:bg-emerald-600 transition-colors">Criar Meta</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // CONFIGURAÇÃO DO GOOGLE DRIVE - INSIRA SEU ID DE CLIENTE AQUI:
+        const CLIENT_ID = '356713680059-g249r09f686lophfg3kq0ivmsfsilevj.apps.googleusercontent.com';
+        const SCOPES = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file';
+        
+        let appData = { metas: [], historico: {} };
+        let chartInstance = null;
+        let metaSelecionadaFiltro = null; 
+        let accessToken = null;
+        let googleFileId = null;
+
+        document.addEventListener("DOMContentLoaded", () => {
+            configurarDataAtual();
+            carregarDadosLocaisFallback();
+            mudarAba('hoje');
+            lucide.createIcons();
+        });
+
+        function configurarDataAtual() {
+            const opcoes = { weekday: 'long', day: 'numeric', month: 'long' };
+            document.getElementById('data-atual-txt').innerText = new Date().toLocaleDateString('pt-BR', opcoes);
+        }
+
+        // --- SISTEMA DE INTEGRAÇÃO GOOGLE DRIVE ---
+        function inicializarSincronizacaoDrive() {
+            const tokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: CLIENT_ID,
+                scope: SCOPES,
+                callback: async (response) => {
+                    if (response.error) {
+                        alert("Erro de autenticação: " + response.error);
+                        return;
+                    }
+                    accessToken = response.access_token;
+                    atualizarBotaoStatusNuvem("sincronizando", "Buscando arquivo...");
+                    await buscarOuCriarArquivoNuvem();
+                },
+            });
+            tokenClient.requestAccessToken({ prompt: 'consent' });
+        }
+
+        async function buscarOuCriarArquivoNuvem() {
+            try {
+                // Procura se o arquivo 'focuspath_data.json' já existe na nuvem do usuário
+                const queryUrl = `https://www.googleapis.com/drive/v3/files?q=name='focuspath_data.json' and trashed=false`;
+                const res = await fetch(queryUrl, { headers: { 'Authorization': `Bearer ${accessToken}` } });
+                const data = await res.json();
+
+                if (data.files && data.files.length > 0) {
+                    googleFileId = data.files[0].id;
+                    // Baixa o conteúdo do arquivo encontrado
+                    const downloadUrl = `https://www.googleapis.com/drive/v3/files/${googleFileId}?alt=media`;
+                    const fileRes = await fetch(downloadUrl, { headers: { 'Authorization': `Bearer ${accessToken}` } });
+                    appData = await fileRes.json();
+                } else {
+                    // Arquivo não existe no drive, vamos criar o primeiro upload estruturado
+                    const metadata = { name: 'focuspath_data.json', mimeType: 'application/json' };
+                    const form = new FormData();
+                    form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+                    form.append('file', new Blob([JSON.stringify(appData)], { type: 'application/json' }));
+
+                    const createUrl = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+                    const createRes = await fetch(createUrl, {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${accessToken}` },
+                        body: form
+                    });
+                    const createData = await createRes.json();
+                    googleFileId = createData.id;
+                }
+                atualizarBotaoStatusNuvem("conectado", "Nuvem Ativa");
+                databaseUpdated(false); // Atualiza telas locais sem disparar novo re-upload em loop
+            } catch (err) {
+                console.error(err);
+                atualizarBotaoStatusNuvem("erro", "Erro Nuvem");
+            }
+        }
+
+        async function enviarDadosParaNuvem() {
+            if (!accessToken || !googleFileId) return;
+            try {
+                const uploadUrl = `https://www.googleapis.com/upload/drive/v3/files/${googleFileId}?uploadType=media`;
+                await fetch(uploadUrl, {
+                    method: 'PATCH',
+                    headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify(appData)
+                });
+            } catch (err) {
+                console.error("Erro ao enviar dados para a nuvem:", err);
+            }
+        }
+
+        function atualizarBotaoStatusNuvem(status, texto) {
+            const btn = document.getElementById('btnCloud');
+            if(status === "conectado") {
+                btn.className = "bg-emerald-500/20 border border-emerald-500/40 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-emerald-400";
+                btn.innerHTML = `<i data-lucide="cloud" class="w-4 h-4"></i> ${texto}`;
+            } else if(status === "sincronizando") {
+                btn.className = "bg-blue-500/20 border border-blue-500/40 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-blue-400 animate-pulse";
+                btn.innerHTML = `<i data-lucide="refresh-cw" class="w-4 h-4 animate-spin"></i> ${texto}`;
+            } else if(status === "erro") {
+                btn.className = "bg-rose-500/20 border border-rose-500/40 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-rose-400";
+                btn.innerHTML = `<i data-lucide="alert-triangle" class="w-4 h-4"></i> ${texto}`;
+            }
+            lucide.createIcons();
+        }
+
+        // --- LÓGICA CORE DO APP ---
+        function carregarDadosLocaisFallback() {
+            const dadosSalvos = localStorage.getItem('focuspath_data');
+            if (dadosSalvos) appData = JSON.parse(dadosSalvos);
+        }
+
+        function databaseUpdated(dispararUploadNuvem = true) {
+            localStorage.setItem('focuspath_data', JSON.stringify(appData));
+            calcularStreaks();
+            renderizarListaMetas();
+            renderizarCalendario();
+            renderizarFiltrosDeMeta();
+            if(!document.getElementById('conteudo-dashboard').classList.contains('hidden')) {
+                renderizarDashboard();
+            }
+            if (dispararUploadNuvem) {
+                enviarDadosParaNuvem();
+            }
+        }
+
+        function mudarAba(abaNome) {
+            ['hoje', 'dashboard', 'historico'].forEach(aba => {
+                document.getElementById(`conteudo-${aba}`).classList.add('hidden');
+                document.getElementById(`tab-${aba}`).classList.remove('text-emerald-400');
+                document.getElementById(`tab-${aba}`).classList.add('text-slate-400');
+            });
+            document.getElementById(`conteudo-${abaNome}`).classList.remove('hidden');
+            document.getElementById(`tab-${abaNome}`).classList.add('text-emerald-400');
+            document.getElementById(`tab-${abaNome}`).classList.remove('text-slate-400');
+
+            if (abaNome === 'hoje') renderizarListaMetas();
+            if (abaNome === 'dashboard') renderizarDashboard();
+            if (abaNome === 'historico') { renderizarCalendario(); renderizarFiltrosDeMeta(); }
+        }
+
+        function abrirModalNovaMeta() { document.getElementById('modal-meta').classList.remove('hidden'); }
+        function fecharModalNovaMeta() { document.getElementById('modal-meta').classList.add('hidden'); }
+
+        document.getElementById('meta-tipo').addEventListener('change', (e) => {
+            document.getElementById('campo-meta-alvo').classList.toggle('hidden', e.target.value !== 'numerica');
+        });
+
+        function salvarNovaMeta() {
+            const nome = document.getElementById('meta-nome').value.trim();
+            const tipo = document.getElementById('meta-tipo').value;
+            const alvo = parseInt(document.getElementById('meta-alvo').value) || 1;
+            const cor = document.querySelector('input[name="meta-cor"]:checked').value;
+
+            if (!nome) return alert("Por favor, escolha um nome válido.");
+
+            appData.metas.push({
+                id: 'meta_' + Date.now(),
+                nome: nome,
+                tipo: tipo,
+                alvo: tipo === 'numerica' ? alvo : 1,
+                cor: cor,
+                streak: 0
+            });
+
+            databaseUpdated();
+            fecharModalNovaMeta();
+            document.getElementById('meta-nome').value = '';
+            document.getElementById('meta-alvo').value = 1;
+        }
+
+        function alternarAcaoMeta(id, tipo) {
+            const hoje = new Date().toISOString().split('T')[0];
+            if (!appData.historico[hoje]) appData.historico[hoje] = {};
+
+            if (tipo === 'habito') {
+                appData.historico[hoje][id] = (appData.historico[hoje][id] || 0) === 1 ? 0 : 1;
+            } else {
+                let inputVal = prompt("Digite o valor alcançado hoje:", appData.historico[hoje][id] || 0);
+                if (inputVal === null) return;
+                appData.historico[hoje][id] = parseInt(inputVal) || 0;
+            }
+            databaseUpdated();
+        }
+
+        function calcularStreaks() {
+            appData.metas.forEach(meta => {
+                let streak = 0; let dataCheck = new Date();
+                while (true) {
+                    let dataStr = dataCheck.toISOString().split('T')[0];
+                    let logDia = appData.historico[dataStr] ? appData.historico[dataStr][meta.id] : 0;
+                    if (logDia >= meta.alvo) { streak++; dataCheck.setDate(dataCheck.getDate() - 1); } else { break; }
+                }
+                meta.streak = streak;
+            });
+        }
+
+        function renderizarListaMetas() {
+            const container = document.getElementById('lista-metas');
+            const hoje = new Date().toISOString().split('T')[0];
+            container.innerHTML = '';
+
+            if (appData.metas.length === 0) {
+                container.innerHTML = `<div class="text-center py-12 text-slate-500 border border-dashed border-slate-700 rounded-2xl"><i data-lucide="clipboard-list" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>Nenhuma meta cadastrada.</div>`;
+                lucide.createIcons(); return;
+            }
+
+            appData.metas.forEach(meta => {
+                const progressoHoje = appData.historico[hoje] ? (appData.historico[hoje][meta.id] || 0) : 0;
+                const concluida = progressoHoje >= meta.alvo;
+                const item = document.createElement('div');
+                item.className = `flex justify-between items-center bg-slate-800 border p-4 rounded-xl border-slate-700/70 shadow-sm`;
+                if(concluida) item.style.borderColor = `${meta.cor}50`;
+
+                item.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-3 h-3 rounded-full shrink-0" style="background-color: ${meta.cor}; box-shadow: 0 0 8px ${meta.cor}80;"></div>
+                        <div>
+                            <h3 class="font-bold text-sm ${concluida ? 'line-through text-slate-400' : 'text-slate-100'}">${meta.nome}</h3>
+                            <div class="flex items-center gap-2 mt-0.5 text-xs text-slate-400"><span class="flex items-center gap-0.5 font-semibold text-amber-400"><i data-lucide="flame" class="w-3.5 h-3.5 fill-amber-400 text-amber-500"></i> ${meta.streak || 0}d</span><span>• Alvo: ${meta.tipo === 'habito' ? 'Sim' : meta.alvo}</span></div>
+                        </div>
+                    </div>
+                    <button onclick="alternarAcaoMeta('${meta.id}', '${meta.tipo}')" class="w-9 h-9 rounded-full flex items-center justify-center border-2 transition-all" style="${concluida ? `background-color: ${meta.cor}; border-color: ${meta.cor}; color: #0f172a;` : `border-color: #475569; color: #475569;` || ''}"><i data-lucide="${concluida ? 'check' : 'circle'}" class="w-5 h-5"></i></button>`;
+                container.appendChild(item);
+            });
+            lucide.createIcons();
+        }
+
+        function renderizarCalendario() {
+            const container = document.getElementById('calendar-days'); container.innerHTML = '';
+            const hoje = new Date(); const diasParaMostrar = 28;
+            const listaDiasInversa = [];
+            for (let i = diasParaMostrar - 1; i >= 0; i--) { const d = new Date(); d.setDate(hoje.getDate() - i); listaDiasInversa.push(d); }
+
+            listaDiasInversa.forEach(data => {
+                const dataStr = data.toISOString().split('T')[0];
+                const diaElement = document.createElement('div');
+                diaElement.className = "h-11 bg-slate-900/50 border border-slate-700/30 rounded-xl flex flex-col items-center justify-between py-1 text-xs font-bold relative";
+                
+                const spanNum = document.createElement('span'); spanNum.innerText = data.getDate(); spanNum.className = "text-slate-400";
+                diaElement.appendChild(spanNum);
+
+                const dotsContainer = document.createElement('div'); dotsContainer.className = "flex gap-0.5 justify-center w-full px-1 min-h-[6px] mb-0.5";
+
+                if (metaSelecionadaFiltro) {
+                    const meta = appData.metas.find(m => m.id === metaSelecionadaFiltro);
+                    if (appData.historico[dataStr] && (appData.historico[dataStr][metaSelecionadaFiltro] || 0) >= meta.alvo) {
+                        diaElement.style.backgroundColor = `${meta.cor}25`; diaElement.style.borderColor = meta.cor; spanNum.style.color = meta.cor;
+                        const d = document.createElement('div'); d.className = "w-1.5 h-1.5 rounded-full"; d.style.backgroundColor = meta.cor; dotsContainer.appendChild(d);
+                    }
+                } else if (appData.historico[dataStr]) {
+                    appData.metas.forEach(m => {
+                        if ((appData.historico[dataStr][m.id] || 0) >= m.alvo) {
+                            const d = document.createElement('div'); d.className = "w-1.5 h-1.5 rounded-full"; d.style.backgroundColor = m.cor; dotsContainer.appendChild(d);
+                        }
+                    });
+                }
+                diaElement.appendChild(dotsContainer);
+                if (dataStr === hoje.toISOString().split('T')[0]) diaElement.className += " ring-2 ring-emerald-400 ring-offset-1 ring-offset-slate-800";
+                container.appendChild(diaElement);
+            });
+        }
+
+        function renderizarFiltrosDeMeta() {
+            const container = document.getElementById('lista-filtros-meta'); container.innerHTML = '';
+            const btnGeral = document.createElement('button'); btnGeral.innerText = "Ver Geral";
+            btnGeral.className = `px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap ${metaSelecionadaFiltro === null ? 'bg-slate-100 text-slate-900 border-white' : 'bg-slate-800 text-slate-400 border-slate-700'}`;
+            btnGeral.onclick = () => { metaSelecionadaFiltro = null; atualizarHeaderFiltro("Geral", "#34d399"); renderizarCalendario(); renderizarFiltrosDeMeta(); };
+            container.appendChild(btnGeral);
+
+            appData.metas.forEach(meta => {
+                const btn = document.createElement('button'); btn.innerText = meta.nome;
+                btn.className = `px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap`;
+                if (metaSelecionadaFiltro === meta.id) { btn.style.backgroundColor = meta.cor; btn.style.borderColor = meta.cor; btn.style.color = "#0f172a"; }
+                else { btn.className += " bg-slate-800 text-slate-300 border-slate-700"; }
+                btn.onclick = () => { metaSelecionadaFiltro = meta.id; atualizarHeaderFiltro(meta.nome, meta.cor); renderizarCalendario(); renderizarFiltrosDeMeta(); };
+                container.appendChild(btn);
+            });
+        }
+
+        function atualizarHeaderFiltro(n, c) { const h = document.getElementById('nome-meta-calendario'); h.innerText = `Filtro: ${n}`; h.style.color = c; h.style.borderColor = `${c}40`; }
+        function limparFiltroCalendario() { metaSelecionadaFiltro = null; atualizarHeaderFiltro("Geral", "#94a3b8"); renderizarCalendario(); renderizarFiltrosDeMeta(); }
+
+        function renderizarDashboard() {
+            const diasSemana = []; const dadosSucesso = [];
+            let totalMetasCalculadas = 0; let totalMetasConcluidas = 0; let maxStreakGeral = 0;
+
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date(); d.setDate(d.getDate() - i); const str = d.toISOString().split('T')[0];
+                diasSemana.push(d.toLocaleDateString('pt-BR', { weekday: 'short' }));
+                let c = 0; if (appData.historico[str]) { appData.metas.forEach(m => { if ((appData.historico[str][m.id] || 0) >= m.alvo) { c++; totalMetasConcluidas++; } }); }
+                dadosSucesso.push(c); totalMetasCalculadas += appData.metas.length;
+            }
+            appData.metas.forEach(m => { if((m.streak || 0) > maxStreakGeral) maxStreakGeral = m.streak; });
+            document.getElementById('taxa-sucesso').innerText = `${totalMetasCalculadas > 0 ? Math.round((totalMetasConcluidas / totalMetasCalculadas) * 100) : 0}%`;
+            document.getElementById('maior-streak').innerText = `${maxStreakGeral} dias`;
+
+            const options = {
+                chart: { type: 'area', height: '100%', toolbar: { show: false } }, colors: ['#34d399'],
+                stroke: { curve: 'smooth', width: 2.5 }, fill: { type: 'gradient', gradient: { opacityFrom: 0.25, opacityTo: 0.01 } },
+                series: [{ name: 'Conclusões', data: dadosSucesso }],
+                xaxis: { categories: diasSemana, labels: { style: { colors: '#64748b', fontSize: '10px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
+                yaxis: { show: false }, grid: { borderColor: '#334155', strokeDashArray: 4, padding: { top: 10, right: 10, bottom: 0, left: 10 } }, tooltip: { theme: 'dark' }
+            };
+            if (chartInstance) chartInstance.updateOptions(options); else { chartInstance = new ApexCharts(document.getElementById("chart-progresso"), options); chartInstance.render(); }
+        }
+    </script>
+</body>
+</html>
