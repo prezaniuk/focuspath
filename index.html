@@ -3,31 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FocusPath - Cloud v4</title>
+    <title>FocusPath - Gamificação v6</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <!-- Biblioteca de Confetes para celebração de conquistas -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
         .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .achievement-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
     </style>
 </head>
 <body class="bg-slate-900 text-slate-100 font-sans antialiased pb-28">
 
+    <!-- Header -->
     <header class="bg-slate-800/50 backdrop-blur-md sticky top-0 z-50 border-b border-slate-700/60 px-4 py-4 flex justify-between items-center">
         <div>
             <h1 class="text-xl font-bold tracking-tight text-emerald-400 flex items-center gap-2">
                 <i data-lucide="target" class="w-6 h-6"></i> FocusPath
             </h1>
-            <p class="text-xs text-slate-400">Dados Nuvem Google Drive</p>
+            <p class="text-xs text-slate-400">Metas, Múltiplos Check-ins & Conquistas</p>
         </div>
         <button id="btnCloud" onclick="inicializarSincronizacaoDrive()" class="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-amber-400 transition-colors">
             <i data-lucide="cloud-off" class="w-4 h-4"></i> Conectar Drive
         </button>
     </header>
 
+    <!-- Menu de Abas (Estilo iOS) -->
     <nav class="fixed bottom-0 left-0 right-0 bg-slate-800/90 backdrop-blur-lg border-t border-slate-700 z-50 max-w-md mx-auto rounded-t-2xl shadow-2xl flex justify-around py-3 px-2">
         <button onclick="mudarAba('hoje')" id="tab-hoje" class="flex flex-col items-center gap-1 text-emerald-400 font-medium text-xs transition-colors">
             <i data-lucide="check-square" class="w-5 h-5"></i> Hoje
@@ -42,6 +47,7 @@
 
     <main class="max-w-md mx-auto px-4 mt-4">
 
+        <!-- ABA 1: HOJE -->
         <section id="conteudo-hoje" class="space-y-4">
             <div class="flex justify-between items-center">
                 <div>
@@ -49,13 +55,14 @@
                     <p class="text-xs text-slate-400" id="data-atual-txt"></p>
                 </div>
                 <button onclick="abrirModalNovaMeta()" class="text-xs bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1 shadow-lg shadow-emerald-500/10">
-                    <i data-lucide="plus" class="w-4 h-4"></i> Adicionar
+                    <i data-lucide="plus" class="w-4 h-4"></i> Configurar Meta
                 </button>
             </div>
             <div id="lista-metas" class="space-y-3 pt-2"></div>
         </section>
 
-        <section id="conteudo-dashboard" class="hidden space-y-4">
+        <!-- ABA 2: ESTATÍSTICAS -->
+        <section id="conteudo-dashboard" class="hidden space-y-5">
             <h2 class="text-lg font-bold text-slate-100 flex items-center gap-2">
                 <i data-lucide="bar-chart-3" class="w-5 h-5 text-emerald-400"></i> Análise de Desempenho
             </h2>
@@ -69,16 +76,28 @@
                     <span id="maior-streak" class="text-2xl font-black text-amber-400">0 dias</span>
                 </div>
             </div>
+            
             <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-lg">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Progresso dos Últimos 7 Dias</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Volume de Conclusões (Últimos 7 Dias)</h3>
                 <div id="chart-progresso" class="w-full h-44 bg-slate-900/40 rounded-xl border border-slate-700/40"></div>
+            </div>
+
+            <!-- Seção de Conquistas (Gamificação) -->
+            <div class="space-y-3">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2 px-1">
+                    <i data-lucide="award" class="w-4 h-4 text-amber-400"></i> Conquistas Desbloqueadas
+                </h3>
+                <div id="container-conquistas" class="grid grid-cols-1 gap-3">
+                    <!-- Injetado dinamicamente via Javascript -->
+                </div>
             </div>
         </section>
 
+        <!-- ABA 3: HISTÓRICO -->
         <section id="conteudo-historico" class="hidden space-y-4">
             <div class="flex justify-between items-center">
                 <h2 class="text-lg font-bold text-slate-100 flex items-center gap-2">
-                    <i data-lucide="calendar" class="w-5 h-5 text-emerald-400"></i> Calendário de Consistência
+                    <i data-lucide="calendar" class="w-5 h-5 text-emerald-400"></i> Matriz de Consistência
                 </h2>
                 <span id="nome-meta-calendario" onclick="limparFiltroCalendario()" class="text-xs font-bold text-slate-300 bg-slate-800 border border-slate-700 px-2.5 py-1 rounded-full cursor-pointer hover:bg-slate-700 transition-colors">Filtro: Geral</span>
             </div>
@@ -89,31 +108,32 @@
                 <div id="calendar-days" class="calendar-grid"></div>
             </div>
             <div class="space-y-2">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Selecione para isolar no calendário:</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Isolar Objetivo:</h3>
                 <div id="lista-filtros-meta" class="flex gap-2 overflow-x-auto no-scrollbar py-1"></div>
             </div>
         </section>
     </main>
 
+    <!-- Modal de Configuração de Meta -->
     <div id="modal-meta" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
             <h3 class="text-lg font-bold text-slate-100 flex items-center gap-2">
-                <i data-lucide="target" class="w-5 h-5 text-emerald-400"></i> Novo Objetivo
+                <i data-lucide="target" class="w-5 h-5 text-emerald-400"></i> Configurar Nova Meta
             </h3>
             <div class="space-y-3">
                 <div>
-                    <label class="block text-xs text-slate-400 font-medium mb-1">Nome da Meta</label>
-                    <input type="text" id="meta-nome" placeholder="Ex: Ler, Academia..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                    <label class="block text-xs text-slate-400 font-medium mb-1">Nome do Alvo</label>
+                    <input type="text" id="meta-nome" placeholder="Ex: Treino, Leitura de Livros..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
                 </div>
                 <div>
-                    <label class="block text-xs text-slate-400 font-medium mb-1">Tipo de Meta</label>
+                    <label class="block text-xs text-slate-400 font-medium mb-1">Unidade/Tipo de Medição</label>
                     <select id="meta-tipo" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-                        <option value="habito">Sim / Não (Hábito Diário)</option>
-                        <option value="numerica">Quantidade Numérica (Alvo)</option>
+                        <option value="habito">Check-in Simples com Nome/Nota (Ex: Tipo de Exercício)</option>
+                        <option value="numerica">Quantidade Cumulativa (Ex: Páginas de Livros)</option>
                     </select>
                 </div>
-                <div id="campo-meta-alvo" class="hidden">
-                    <label class="block text-xs text-slate-400 font-medium mb-1">Meta Diária</label>
+                <div>
+                    <label class="block text-xs text-slate-400 font-medium mb-1">Meta Diária Mínima (Para ativar o Streak)</label>
                     <input type="number" id="meta-alvo" value="1" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
                 </div>
                 <div>
@@ -134,16 +154,49 @@
         </div>
     </div>
 
+    <!-- Modal para Lançamento de Múltiplos Check-ins -->
+    <div id="modal-checkin" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+            <h3 id="modal-checkin-titulo" class="text-lg font-bold text-slate-100 flex items-center gap-2"></h3>
+            <div class="space-y-3">
+                <div id="container-campo-qtd" class="hidden">
+                    <label class="block text-xs text-slate-400 font-medium mb-1">Quantidade Realizada (Ex: Páginas Lidas)</label>
+                    <input type="number" id="checkin-qtd" value="0" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 font-medium mb-1">Nota / Descrição do Check-in</label>
+                    <input type="text" id="checkin-nota" placeholder="Ex: Peito e Tríceps, Capítulo 3..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 text-sm font-semibold pt-2">
+                <button onclick="fecharModalCheckin()" class="bg-slate-700 text-slate-300 px-4 py-2 rounded-lg hover:bg-slate-600 transition-colors">Cancelar</button>
+                <button onclick="registrarSubmissaoCheckin()" class="bg-emerald-500 text-slate-950 px-4 py-2 rounded-lg hover:bg-emerald-600 transition-colors">Confirmar Check-in</button>
+            </div>
+        </div>
+    </div>
+
     <script>
-        // CONFIGURAÇÃO DO GOOGLE DRIVE - INSIRA SEU ID DE CLIENTE AQUI:
+        // CONFIGURAÇÃO DO GOOGLE DRIVE
         const CLIENT_ID = '356713680059-g249r09f686lophfg3kq0ivmsfsilevj.apps.googleusercontent.com';
         const SCOPES = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file';
         
-        let appData = { metas: [], historico: {} };
+        let appData = { metas: [], historico: {}, conquistasDesbloqueadas: [] }; 
         let chartInstance = null;
         let metaSelecionadaFiltro = null; 
         let accessToken = null;
         let googleFileId = null;
+        let metaIdAlvoCheckin = null;
+
+        // Catálogo Base de Medalhas/Conquistas do Sistema
+        const CATALOGO_CONQUISTAS = [
+            { id: 'st_3', titulo: 'Arrancada Inicial', desc: 'Atingiu 3 dias seguidos em qualquer objetivo.', tipo: 'streak', alvo: 3, icone: 'zap', cor: '#60a5fa' },
+            { id: 'st_7', titulo: 'Semana de Ferro', desc: 'Atingiu 7 dias seguidos em qualquer objetivo.', tipo: 'streak', alvo: 7, icone: 'award', cor: '#fbbf24' },
+            { id: 'st_15', titulo: 'Constância Inabalável', desc: 'Atingiu 15 dias seguidos em qualquer objetivo.', tipo: 'streak', alvo: 15, icone: 'shield', cor: '#a78bfa' },
+            { id: 'st_30', titulo: 'Forjado na Disciplina', desc: 'Atingiu 30 dias seguidos de consistência pura.', tipo: 'streak', alvo: 30, icone: 'crown', cor: '#f472b6' },
+            { id: 'vol_10', titulo: 'Primeiros Passos', desc: 'Realizou um acumulado de 10 check-ins totais.', tipo: 'volume', alvo: 10, icone: 'activity', cor: '#34d399' },
+            { id: 'vol_50', titulo: 'Volume de Respeito', desc: 'Realizou um acumulado de 50 check-ins totais.', tipo: 'volume', alvo: 50, icone: 'flame', cor: '#fbbf24' },
+            { id: 'vol_150', titulo: 'Estilo de Vida', desc: 'Bateu a marca histórica de 150 check-ins anotados.', tipo: 'volume', alvo: 150, icone: 'trophy', cor: '#34d399' }
+        ];
 
         document.addEventListener("DOMContentLoaded", () => {
             configurarDataAtual();
@@ -157,18 +210,14 @@
             document.getElementById('data-atual-txt').innerText = new Date().toLocaleDateString('pt-BR', opcoes);
         }
 
-        // --- SISTEMA DE INTEGRAÇÃO GOOGLE DRIVE ---
+        // --- GOOGLE DRIVE INTEGRATION ---
         function inicializarSincronizacaoDrive() {
             const tokenClient = google.accounts.oauth2.initTokenClient({
-                client_id: CLIENT_ID,
-                scope: SCOPES,
+                client_id: CLIENT_ID, scope: SCOPES,
                 callback: async (response) => {
-                    if (response.error) {
-                        alert("Erro de autenticação: " + response.error);
-                        return;
-                    }
+                    if (response.error) return alert("Erro: " + response.error);
                     accessToken = response.access_token;
-                    atualizarBotaoStatusNuvem("sincronizando", "Buscando arquivo...");
+                    atualizarBotaoStatusNuvem("sincronizando", "Sincronizando...");
                     await buscarOuCriarArquivoNuvem();
                 },
             });
@@ -177,37 +226,30 @@
 
         async function buscarOuCriarArquivoNuvem() {
             try {
-                // Procura se o arquivo 'focuspath_data.json' já existe na nuvem do usuário
                 const queryUrl = `https://www.googleapis.com/drive/v3/files?q=name='focuspath_data.json' and trashed=false`;
                 const res = await fetch(queryUrl, { headers: { 'Authorization': `Bearer ${accessToken}` } });
                 const data = await res.json();
 
                 if (data.files && data.files.length > 0) {
                     googleFileId = data.files[0].id;
-                    // Baixa o conteúdo do arquivo encontrado
                     const downloadUrl = `https://www.googleapis.com/drive/v3/files/${googleFileId}?alt=media`;
                     const fileRes = await fetch(downloadUrl, { headers: { 'Authorization': `Bearer ${accessToken}` } });
                     appData = await fileRes.json();
+                    if(!appData.conquistasDesbloqueadas) appData.conquistasDesbloqueadas = [];
                 } else {
-                    // Arquivo não existe no drive, vamos criar o primeiro upload estruturado
                     const metadata = { name: 'focuspath_data.json', mimeType: 'application/json' };
                     const form = new FormData();
                     form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
                     form.append('file', new Blob([JSON.stringify(appData)], { type: 'application/json' }));
-
-                    const createUrl = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-                    const createRes = await fetch(createUrl, {
-                        method: 'POST',
-                        headers: { 'Authorization': `Bearer ${accessToken}` },
-                        body: form
+                    const createRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+                        method: 'POST', headers: { 'Authorization': `Bearer ${accessToken}` }, body: form
                     });
                     const createData = await createRes.json();
                     googleFileId = createData.id;
                 }
                 atualizarBotaoStatusNuvem("conectado", "Nuvem Ativa");
-                databaseUpdated(false); // Atualiza telas locais sem disparar novo re-upload em loop
+                databaseUpdated(false);
             } catch (err) {
-                console.error(err);
                 atualizarBotaoStatusNuvem("erro", "Erro Nuvem");
             }
         }
@@ -217,13 +259,10 @@
             try {
                 const uploadUrl = `https://www.googleapis.com/upload/drive/v3/files/${googleFileId}?uploadType=media`;
                 await fetch(uploadUrl, {
-                    method: 'PATCH',
-                    headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+                    method: 'PATCH', headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
                     body: JSON.stringify(appData)
                 });
-            } catch (err) {
-                console.error("Erro ao enviar dados para a nuvem:", err);
-            }
+            } catch (err) {}
         }
 
         function atualizarBotaoStatusNuvem(status, texto) {
@@ -241,35 +280,33 @@
             lucide.createIcons();
         }
 
-        // --- LÓGICA CORE DO APP ---
+        // --- SISTEMA CORE ---
         function carregarDadosLocaisFallback() {
             const dadosSalvos = localStorage.getItem('focuspath_data');
-            if (dadosSalvos) appData = JSON.parse(dadosSalvos);
+            if (dadosSalvos) {
+                appData = JSON.parse(dadosSalvos);
+                if(!appData.conquistasDesbloqueadas) appData.conquistasDesbloqueadas = [];
+            }
         }
 
         function databaseUpdated(dispararUploadNuvem = true) {
             localStorage.setItem('focuspath_data', JSON.stringify(appData));
             calcularStreaks();
+            verificarEMotivarConquistas(); // Disparador do motor de gamificação
             renderizarListaMetas();
             renderizarCalendario();
             renderizarFiltrosDeMeta();
-            if(!document.getElementById('conteudo-dashboard').classList.contains('hidden')) {
-                renderizarDashboard();
-            }
-            if (dispararUploadNuvem) {
-                enviarDadosParaNuvem();
-            }
+            if(!document.getElementById('conteudo-dashboard').classList.contains('hidden')) renderizarDashboard();
+            if (dispararUploadNuvem) enviarDadosParaNuvem();
         }
 
         function mudarAba(abaNome) {
             ['hoje', 'dashboard', 'historico'].forEach(aba => {
                 document.getElementById(`conteudo-${aba}`).classList.add('hidden');
-                document.getElementById(`tab-${aba}`).classList.remove('text-emerald-400');
-                document.getElementById(`tab-${aba}`).classList.add('text-slate-400');
+                document.getElementById(`tab-${aba}`).className = "flex flex-col items-center gap-1 text-slate-400 font-medium text-xs transition-colors";
             });
             document.getElementById(`conteudo-${abaNome}`).classList.remove('hidden');
-            document.getElementById(`tab-${abaNome}`).classList.add('text-emerald-400');
-            document.getElementById(`tab-${abaNome}`).classList.remove('text-slate-400');
+            document.getElementById(`tab-${abaNome}`).className = "flex flex-col items-center gap-1 text-emerald-400 font-medium text-xs transition-colors";
 
             if (abaNome === 'hoje') renderizarListaMetas();
             if (abaNome === 'dashboard') renderizarDashboard();
@@ -279,45 +316,66 @@
         function abrirModalNovaMeta() { document.getElementById('modal-meta').classList.remove('hidden'); }
         function fecharModalNovaMeta() { document.getElementById('modal-meta').classList.add('hidden'); }
 
-        document.getElementById('meta-tipo').addEventListener('change', (e) => {
-            document.getElementById('campo-meta-alvo').classList.toggle('hidden', e.target.value !== 'numerica');
-        });
-
         function salvarNovaMeta() {
             const nome = document.getElementById('meta-nome').value.trim();
             const tipo = document.getElementById('meta-tipo').value;
             const alvo = parseInt(document.getElementById('meta-alvo').value) || 1;
             const cor = document.querySelector('input[name="meta-cor"]:checked').value;
 
-            if (!nome) return alert("Por favor, escolha um nome válido.");
+            if (!nome) return alert("Defina um nome para a categoria.");
 
-            appData.metas.push({
-                id: 'meta_' + Date.now(),
-                nome: nome,
-                tipo: tipo,
-                alvo: tipo === 'numerica' ? alvo : 1,
-                cor: cor,
-                streak: 0
-            });
-
+            appData.metas.push({ id: 'meta_' + Date.now(), nome: nome, tipo: tipo, alvo: alvo, cor: cor, streak: 0 });
             databaseUpdated();
             fecharModalNovaMeta();
             document.getElementById('meta-nome').value = '';
-            document.getElementById('meta-alvo').value = 1;
         }
 
-        function alternarAcaoMeta(id, tipo) {
-            const hoje = new Date().toISOString().split('T')[0];
-            if (!appData.historico[hoje]) appData.historico[hoje] = {};
-
-            if (tipo === 'habito') {
-                appData.historico[hoje][id] = (appData.historico[hoje][id] || 0) === 1 ? 0 : 1;
+        function abrirModalCheckin(id) {
+            metaIdAlvoCheckin = id;
+            const meta = appData.metas.find(m => m.id === id);
+            document.getElementById('modal-checkin-titulo').innerText = `Lançar em: ${meta.nome}`;
+            document.getElementById('modal-checkin-titulo').style.color = meta.cor;
+            
+            const campoQtd = document.getElementById('container-campo-qtd');
+            if (meta.tipo === 'numerica') {
+                campoQtd.classList.remove('hidden');
+                document.getElementById('checkin-qtd').value = "";
             } else {
-                let inputVal = prompt("Digite o valor alcançado hoje:", appData.historico[hoje][id] || 0);
-                if (inputVal === null) return;
-                appData.historico[hoje][id] = parseInt(inputVal) || 0;
+                campoQtd.classList.add('hidden');
+                document.getElementById('checkin-qtd').value = 1;
             }
+            document.getElementById('checkin-nota').value = "";
+            document.getElementById('modal-checkin').classList.remove('hidden');
+        }
+
+        function fecharModalCheckin() { document.getElementById('modal-checkin').classList.add('hidden'); }
+
+        function registrarSubmissaoCheckin() {
+            const hoje = new Date().toISOString().split('T')[0];
+            const qtd = parseInt(document.getElementById('checkin-qtd').value) || 1;
+            const nota = document.getElementById('checkin-nota').value.trim();
+
+            if (!appData.historico[hoje]) appData.historico[hoje] = {};
+            if (!appData.historico[hoje][metaIdAlvoCheckin]) appData.historico[hoje][metaIdAlvoCheckin] = [];
+
+            appData.historico[hoje][metaIdAlvoCheckin].push({ qtd: qtd, nota: nota || "Check-in realizado" });
+
             databaseUpdated();
+            fecharModalCheckin();
+        }
+
+        function deletarCheckIn(dataStr, metaId, index) {
+            if(confirm("Deseja remover este registro?")) {
+                appData.historico[dataStr][metaId].splice(index, 1);
+                if(appData.historico[dataStr][metaId].length === 0) delete appData.historico[dataStr][metaId];
+                databaseUpdated();
+            }
+        }
+
+        function obterSomaEfetiva(dataStr, meta) {
+            if (!appData.historico[dataStr] || !appData.historico[dataStr][meta.id]) return 0;
+            if (meta.tipo === 'habito') return appData.historico[dataStr][meta.id].length;
+            return appData.historico[dataStr][meta.id].reduce((acc, item) => acc + item.qtd, 0);
         }
 
         function calcularStreaks() {
@@ -325,39 +383,135 @@
                 let streak = 0; let dataCheck = new Date();
                 while (true) {
                     let dataStr = dataCheck.toISOString().split('T')[0];
-                    let logDia = appData.historico[dataStr] ? appData.historico[dataStr][meta.id] : 0;
-                    if (logDia >= meta.alvo) { streak++; dataCheck.setDate(dataCheck.getDate() - 1); } else { break; }
+                    let totalDia = obterSomaEfetiva(dataStr, meta);
+                    if (totalDia >= meta.alvo) { streak++; dataCheck.setDate(dataCheck.getDate() - 1); } else { break; }
                 }
                 meta.streak = streak;
             });
         }
 
+        // --- ENGINE DE GAMIFICAÇÃO (CONQUISTAS) ---
+        function verificarEMotivarConquistas() {
+            let totalCheckinsHistorico = 0;
+            let maiorStreakAtual = 0;
+
+            // 1. Contagem total de check-ins dados na história
+            Object.keys(appData.historico).forEach(data => {
+                Object.keys(appData.historico[data]).forEach(metaId => {
+                    totalCheckinsHistorico += appData.historico[data][metaId].length;
+                });
+            });
+
+            // 2. Captura a maior sequência ativa do app
+            appData.metas.forEach(meta => {
+                if ((meta.streak || 0) > maiorStreakAtual) maiorStreakAtual = meta.streak;
+            });
+
+            // 3. Cruzamento com o catálogo
+            let houveNovaConquista = false;
+            CATALOGO_CONQUISTAS.forEach(conquista => {
+                let atingiuAlvo = false;
+                if (conquista.tipo === 'streak' && maiorStreakAtual >= conquista.alvo) atingiuAlvo = true;
+                if (conquista.tipo === 'volume' && totalCheckinsHistorico >= conquista.alvo) atingiuAlvo = true;
+
+                // Se alcançou o critério e não estava desbloqueada ainda
+                if (atingiuAlvo && !appData.conquistasDesbloqueadas.includes(conquista.id)) {
+                    appData.conquistasDesbloqueadas.push(conquista.id);
+                    houveNovaConquista = true;
+                }
+            });
+
+            // Dispara explosão de confetes se uma insígnia nova subiu
+            if (houveNovaConquista) {
+                dispararFestaConfete();
+            }
+        }
+
+        function dispararFestaConfete() {
+            const duracao = 2 * 1000;
+            const fim = Date.now() + duracao;
+
+            (function frame() {
+                confetti({ particleCount: 4, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#34d399', '#60a5fa', '#fbbf24'] });
+                confetti({ particleCount: 4, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#34d399', '#60a5fa', '#fbbf24'] });
+                if (Date.now() < fim) { requestAnimationFrame(frame); }
+            }());
+        }
+
+        function renderizarLayoutConquistas() {
+            const container = document.getElementById('container-conquistas');
+            container.innerHTML = '';
+
+            CATALOGO_CONQUISTAS.forEach(conquista => {
+                const ganha = appData.conquistasDesbloqueadas.includes(conquista.id);
+                const card = document.createElement('div');
+                
+                card.className = `achievement-card flex items-center gap-4 border p-3.5 rounded-xl ${ganha ? 'bg-slate-800 border-slate-700/80 shadow-md' : 'bg-slate-900/30 border-slate-800/80 opacity-40'}`;
+                
+                card.innerHTML = `
+                    <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background-color: ${ganha ? conquista.cor + '20' : '#33415520'}">
+                        <i data-lucide="${conquista.icone}" class="w-6 h-6" style="color: ${ganha ? conquista.cor : '#64748b'}"></i>
+                    </div>
+                    <div class="truncate">
+                        <h4 class="font-bold text-sm ${ganha ? 'text-slate-100' : 'text-slate-500'}">${conquista.titulo}</h4>
+                        <p class="text-xs text-slate-400 mt-0.5 whitespace-normal leading-tight">${conquista.desc}</p>
+                    </div>
+                    ${ganha ? `<div class="ml-auto text-emerald-400"><i data-lucide="check-circle-2" class="w-5 h-5"></i></div>` : ''}
+                `;
+                container.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        // --- RENDERIZADORES DE TELA ---
         function renderizarListaMetas() {
             const container = document.getElementById('lista-metas');
             const hoje = new Date().toISOString().split('T')[0];
             container.innerHTML = '';
 
             if (appData.metas.length === 0) {
-                container.innerHTML = `<div class="text-center py-12 text-slate-500 border border-dashed border-slate-700 rounded-2xl"><i data-lucide="clipboard-list" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>Nenhuma meta cadastrada.</div>`;
+                container.innerHTML = `<div class="text-center py-12 text-slate-500 border border-dashed border-slate-700 rounded-2xl"><i data-lucide="clipboard-list" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>Nenhuma meta configurada.</div>`;
                 lucide.createIcons(); return;
             }
 
             appData.metas.forEach(meta => {
-                const progressoHoje = appData.historico[hoje] ? (appData.historico[hoje][meta.id] || 0) : 0;
-                const concluida = progressoHoje >= meta.alvo;
+                const totalHoje = obterSomaEfetiva(hoje, meta);
+                const concluida = totalHoje >= meta.alvo;
+                
+                let htmlCheckins = '';
+                if(appData.historico[hoje] && appData.historico[hoje][meta.id]) {
+                    appData.historico[hoje][meta.id].forEach((item, index) => {
+                        const labelQtd = meta.tipo === 'numerica' ? `<strong>+${item.qtd}</strong> ` : '';
+                        htmlCheckins += `
+                            <div class="flex justify-between items-center bg-slate-900/60 rounded-lg py-1.5 px-2.5 text-xs text-slate-300 border border-slate-700/40">
+                                <span class="truncate">${labelQtd}${item.nota}</span>
+                                <button onclick="deletarCheckIn('${hoje}', '${meta.id}', ${index})" class="text-slate-500 hover:text-rose-400 transition-colors ml-2"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            </div>`;
+                    });
+                }
+
                 const item = document.createElement('div');
-                item.className = `flex justify-between items-center bg-slate-800 border p-4 rounded-xl border-slate-700/70 shadow-sm`;
-                if(concluida) item.style.borderColor = `${meta.cor}50`;
+                item.className = `bg-slate-800 border p-4 rounded-2xl border-slate-700/70 shadow-md space-y-3`;
+                if(concluida) item.style.borderColor = `${meta.cor}60`;
 
                 item.innerHTML = `
-                    <div class="flex items-center gap-3">
-                        <div class="w-3 h-3 rounded-full shrink-0" style="background-color: ${meta.cor}; box-shadow: 0 0 8px ${meta.cor}80;"></div>
-                        <div>
-                            <h3 class="font-bold text-sm ${concluida ? 'line-through text-slate-400' : 'text-slate-100'}">${meta.nome}</h3>
-                            <div class="flex items-center gap-2 mt-0.5 text-xs text-slate-400"><span class="flex items-center gap-0.5 font-semibold text-amber-400"><i data-lucide="flame" class="w-3.5 h-3.5 fill-amber-400 text-amber-500"></i> ${meta.streak || 0}d</span><span>• Alvo: ${meta.tipo === 'habito' ? 'Sim' : meta.alvo}</span></div>
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center gap-3">
+                            <div class="w-3 h-3 rounded-full shrink-0" style="background-color: ${meta.cor}; box-shadow: 0 0 8px ${meta.cor}80;"></div>
+                            <div>
+                                <h3 class="font-bold text-sm text-slate-100">${meta.nome}</h3>
+                                <div class="flex items-center gap-2 mt-0.5 text-xs text-slate-400">
+                                    <span class="flex items-center gap-0.5 font-semibold text-amber-400"><i data-lucide="flame" class="w-3.5 h-3.5 fill-amber-400 text-amber-500"></i> ${meta.streak || 0}d</span>
+                                    <span>• Progresso: <span class="font-bold text-slate-200">${totalHoje}</span>/${meta.alvo}</span>
+                                </div>
+                            </div>
                         </div>
+                        <button onclick="abrirModalCheckin('${meta.id}')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition-all border border-slate-600">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Check-in
+                        </button>
                     </div>
-                    <button onclick="alternarAcaoMeta('${meta.id}', '${meta.tipo}')" class="w-9 h-9 rounded-full flex items-center justify-center border-2 transition-all" style="${concluida ? `background-color: ${meta.cor}; border-color: ${meta.cor}; color: #0f172a;` : `border-color: #475569; color: #475569;` || ''}"><i data-lucide="${concluida ? 'check' : 'circle'}" class="w-5 h-5"></i></button>`;
+                    ${htmlCheckins ? `<div class="space-y-1.5 border-t border-slate-700/40 pt-2.5">${htmlCheckins}</div>` : ''}
+                `;
                 container.appendChild(item);
             });
             lucide.createIcons();
@@ -365,15 +519,13 @@
 
         function renderizarCalendario() {
             const container = document.getElementById('calendar-days'); container.innerHTML = '';
-            const hoje = new Date(); const diasParaMostrar = 28;
-            const listaDiasInversa = [];
+            const hoje = new Date(); const diasParaMostrar = 28; const listaDiasInversa = [];
             for (let i = diasParaMostrar - 1; i >= 0; i--) { const d = new Date(); d.setDate(hoje.getDate() - i); listaDiasInversa.push(d); }
 
             listaDiasInversa.forEach(data => {
                 const dataStr = data.toISOString().split('T')[0];
                 const diaElement = document.createElement('div');
                 diaElement.className = "h-11 bg-slate-900/50 border border-slate-700/30 rounded-xl flex flex-col items-center justify-between py-1 text-xs font-bold relative";
-                
                 const spanNum = document.createElement('span'); spanNum.innerText = data.getDate(); spanNum.className = "text-slate-400";
                 diaElement.appendChild(spanNum);
 
@@ -381,13 +533,13 @@
 
                 if (metaSelecionadaFiltro) {
                     const meta = appData.metas.find(m => m.id === metaSelecionadaFiltro);
-                    if (appData.historico[dataStr] && (appData.historico[dataStr][metaSelecionadaFiltro] || 0) >= meta.alvo) {
+                    if (obterSomaEfetiva(dataStr, meta) >= meta.alvo) {
                         diaElement.style.backgroundColor = `${meta.cor}25`; diaElement.style.borderColor = meta.cor; spanNum.style.color = meta.cor;
                         const d = document.createElement('div'); d.className = "w-1.5 h-1.5 rounded-full"; d.style.backgroundColor = meta.cor; dotsContainer.appendChild(d);
                     }
-                } else if (appData.historico[dataStr]) {
+                } else {
                     appData.metas.forEach(m => {
-                        if ((appData.historico[dataStr][m.id] || 0) >= m.alvo) {
+                        if (obterSomaEfetiva(dataStr, m) >= m.alvo) {
                             const d = document.createElement('div'); d.className = "w-1.5 h-1.5 rounded-full"; d.style.backgroundColor = m.cor; dotsContainer.appendChild(d);
                         }
                     });
@@ -419,13 +571,15 @@
         function limparFiltroCalendario() { metaSelecionadaFiltro = null; atualizarHeaderFiltro("Geral", "#94a3b8"); renderizarCalendario(); renderizarFiltrosDeMeta(); }
 
         function renderizarDashboard() {
+            renderizarLayoutConquistas(); // Atualiza a vitrine de insígnias
+
             const diasSemana = []; const dadosSucesso = [];
             let totalMetasCalculadas = 0; let totalMetasConcluidas = 0; let maxStreakGeral = 0;
 
             for (let i = 6; i >= 0; i--) {
                 const d = new Date(); d.setDate(d.getDate() - i); const str = d.toISOString().split('T')[0];
                 diasSemana.push(d.toLocaleDateString('pt-BR', { weekday: 'short' }));
-                let c = 0; if (appData.historico[str]) { appData.metas.forEach(m => { if ((appData.historico[str][m.id] || 0) >= m.alvo) { c++; totalMetasConcluidas++; } }); }
+                let c = 0; appData.metas.forEach(m => { if (obterSomaEfetiva(str, m) >= m.alvo) { c++; totalMetasConcluidas++; } });
                 dadosSucesso.push(c); totalMetasCalculadas += appData.metas.length;
             }
             appData.metas.forEach(m => { if((m.streak || 0) > maxStreakGeral) maxStreakGeral = m.streak; });
@@ -435,7 +589,7 @@
             const options = {
                 chart: { type: 'area', height: '100%', toolbar: { show: false } }, colors: ['#34d399'],
                 stroke: { curve: 'smooth', width: 2.5 }, fill: { type: 'gradient', gradient: { opacityFrom: 0.25, opacityTo: 0.01 } },
-                series: [{ name: 'Conclusões', data: dadosSucesso }],
+                series: [{ name: 'Metas Batidas', data: dadosSucesso }],
                 xaxis: { categories: diasSemana, labels: { style: { colors: '#64748b', fontSize: '10px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
                 yaxis: { show: false }, grid: { borderColor: '#334155', strokeDashArray: 4, padding: { top: 10, right: 10, bottom: 0, left: 10 } }, tooltip: { theme: 'dark' }
             };
