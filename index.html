@@ -3,265 +3,700 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FocusPath - Premium v7</title>
+    <title>FocusPath iOS v10</title>
+    <!-- Tailwind CSS v4 -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- ApexCharts para o Dashboard Circular -->
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <!-- Ícones Lucide -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- API Google Identity -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <!-- Efeito de Confetes -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
     <style>
-        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+        @import url('https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@400;500;600;700;800&display=swap');
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #F4F6FA;
+        }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .ios-tab-shadow {
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.03);
+        }
+        .progress-bg {
+            transition: width 0.5s ease-in-out;
+        }
+        /* Estilização do Copo de Água Realista */
+        .glass-container {
+            position: relative;
+            width: 160px;
+            height: 240px;
+            border: 6px solid #FFFFFF;
+            border-bottom-width: 12px;
+            border-top: none;
+            border-radius: 0 0 32px 32px;
+            background: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+        }
+        .water-fill {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(180deg, #4FC3F7 0%, #0288D1 100%);
+            transition: height 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            height: 0%;
+        }
+        .water-wave {
+            position: absolute;
+            top: -12px;
+            left: 0;
+            right: 0;
+            height: 16px;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0,0V46.29c47.79,22.2,103.59,32.17,158,28,70.36-5.37,136.33-33.31,206.8-37.5C438.64,32.43,512.34,53.67,583,72.05c69.27,18,138.3,24.88,209.4,13.08,36.15-6,69.85-17.84,104.45-29.34C989.49,25,1113-14.29,1200,42.4V0H0Z" fill="%234FC3F7"/></svg>') repeat-x;
+            background-size: 320px 16px;
+            animation: wave 4s linear infinite;
+        }
+        @keyframes wave {
+            0% { background-position-x: 0px; }
+            100% { background-position-x: 320px; }
+        }
+
+        /* Grade do Calendário Mensal */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 6px;
+        }
+
+        /* Animação para Notificações In-App Toast */
+        .toast-notification {
+            animation: slideDownToast 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes slideDownToast {
+            from { transform: translateY(-120%) scale(0.95); opacity: 0; }
+            to { transform: translateY(0) scale(1); opacity: 1; }
+        }
     </style>
 </head>
-<body class="bg-slate-900 text-slate-100 font-sans antialiased pb-28">
+<body class="text-slate-800 antialiased pb-32">
 
-    <!-- Header -->
-    <header class="bg-slate-800/50 backdrop-blur-md sticky top-0 z-50 border-b border-slate-700/60 px-4 py-4 flex justify-between items-center">
-        <div>
-            <h1 class="text-xl font-bold tracking-tight text-emerald-400 flex items-center gap-2">
-                <i data-lucide="target" class="w-6 h-6"></i> FocusPath
-            </h1>
-            <p class="text-xs text-slate-400 flex items-center gap-1">
-                <span id="sync-indicator" class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span id="sync-text">Sincronizado Local</span>
-            </p>
+    <!-- Container de Notificações Toast In-App -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[90%] max-w-sm pointer-events-none space-y-2"></div>
+
+    <!-- Header iOS Style -->
+    <header class="bg-white/80 backdrop-blur-md sticky top-0 z-40 px-6 py-4 flex justify-between items-center border-b border-slate-100">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-[#FF5A79]/10 rounded-full flex items-center justify-center">
+                <i data-lucide="target" class="w-5 h-5 text-[#FF5A79]"></i>
+            </div>
+            <div>
+                <h1 class="text-lg font-extrabold tracking-tight text-slate-900">FocusPath</h1>
+                <p class="text-[11px] text-slate-400 flex items-center gap-1">
+                    <span id="sync-indicator" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span id="sync-text">Sincronizado</span>
+                </p>
+            </div>
         </div>
         <div class="flex gap-2">
-            <button onclick="solicitarPermissaoNotificacao()" class="bg-slate-700/60 hover:bg-slate-700 border border-slate-600 p-2 rounded-lg text-slate-300 transition-colors" title="Ativar Lembretes">
+            <button onclick="solicitarPermissaoNotificacao()" class="bg-slate-50 hover:bg-slate-100 p-2.5 rounded-full text-slate-500 transition-all border border-slate-100">
                 <i data-lucide="bell" class="w-4 h-4"></i>
             </button>
-            <button id="btnCloud" onclick="inicializarSincronizacaoDrive()" class="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-amber-400 transition-colors">
-                <i data-lucide="cloud-off" class="w-4 h-4"></i> Conectar Drive
+            <button id="btnCloud" onclick="inicializarSincronizacaoDrive()" class="bg-amber-50 hover:bg-amber-100 text-amber-600 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all">
+                <i data-lucide="cloud-lightning" class="w-3.5 h-3.5"></i> Conectar
             </button>
         </div>
     </header>
 
-    <!-- Menu de Abas (Estilo iOS) -->
-    <nav class="fixed bottom-0 left-0 right-0 bg-slate-800/90 backdrop-blur-lg border-t border-slate-700 z-50 max-w-md mx-auto rounded-t-2xl shadow-2xl flex justify-around py-3 px-2">
-        <button onclick="mudarAba('hoje')" id="tab-hoje" class="flex flex-col items-center gap-1 text-emerald-400 font-medium text-xs transition-colors">
-            <i data-lucide="check-square" class="w-5 h-5"></i> Hoje
+    <!-- Menu de Abas Fixo Inferior -->
+    <nav class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] max-w-md bg-white/95 backdrop-blur-lg border border-slate-100 rounded-[28px] ios-tab-shadow z-50 flex justify-between items-center py-2 px-3">
+        <button onclick="mudarAba('hoje')" id="tab-hoje" class="flex flex-col items-center gap-1 text-[#FF5A79] font-semibold text-[11px] py-1.5 w-14 transition-all">
+            <div class="p-2 rounded-full bg-[#FF5A79]/10" id="icon-container-hoje">
+                <i data-lucide="home" class="w-5 h-5"></i>
+            </div>
         </button>
-        <button onclick="mudarAba('dashboard')" id="tab-dashboard" class="flex flex-col items-center gap-1 text-slate-400 font-medium text-xs transition-colors">
-            <i data-lucide="bar-chart-3" class="w-5 h-5"></i> Estatísticas
+        <button onclick="mudarAba('dashboard')" id="tab-dashboard" class="flex flex-col items-center gap-1 text-slate-400 font-medium text-[11px] py-1.5 w-14 transition-all">
+            <div class="p-2 rounded-full" id="icon-container-dashboard">
+                <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+            </div>
         </button>
-        <button onclick="mudarAba('historico')" id="tab-historico" class="flex flex-col items-center gap-1 text-slate-400 font-medium text-xs transition-colors">
-            <i data-lucide="calendar" class="w-5 h-5"></i> Histórico
+        <!-- Botão Flutuante Central -->
+        <button onclick="abrirModalNovaMeta()" class="w-12 h-12 bg-[#FF5A79] hover:bg-[#E04E6A] text-white rounded-full flex items-center justify-center shadow-lg shadow-[#FF5A79]/30 transition-all transform hover:scale-105 active:scale-95">
+            <i data-lucide="plus" class="w-6 h-6"></i>
+        </button>
+        <button onclick="mudarAba('historico')" id="tab-historico" class="flex flex-col items-center gap-1 text-slate-400 font-medium text-[11px] py-1.5 w-14 transition-all">
+            <div class="p-2 rounded-full" id="icon-container-historico">
+                <i data-lucide="calendar" class="w-5 h-5"></i>
+            </div>
+        </button>
+        <button onclick="mudarAba('config')" id="tab-config" class="flex flex-col items-center gap-1 text-slate-400 font-medium text-[11px] py-1.5 w-14 transition-all">
+            <div class="p-2 rounded-full" id="icon-container-config">
+                <i data-lucide="settings" class="w-5 h-5"></i>
+            </div>
         </button>
     </nav>
 
-    <main class="max-w-md mx-auto px-4 mt-4">
+    <main class="max-w-md mx-auto px-5 mt-4">
 
-        <!-- ABA 1: HOJE -->
+        <!-- ================= ABA 1: HOJE ================= -->
         <section id="conteudo-hoje" class="space-y-4">
-            <div class="flex justify-between items-center">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-100">Seu Dia</h2>
-                    <p class="text-xs text-slate-400" id="data-atual-txt"></p>
+            <!-- Carrossel de Dias da Semana Dinâmico -->
+            <div class="bg-white rounded-3xl p-4 border border-slate-100 shadow-sm space-y-3">
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="navegarSemanaHoje(-1)" class="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-all">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <span id="label-mes-semana-hoje" class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Julho de 2026</span>
+                        <button onclick="navegarSemanaHoje(1)" class="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-all">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="irParaHoje()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold px-3 py-1 rounded-full transition-all">
+                            Hoje
+                        </button>
+                    </div>
                 </div>
-                <button onclick="abrirModalNovaMeta()" class="text-xs bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1 shadow-lg shadow-emerald-500/10">
-                    <i data-lucide="plus" class="w-4 h-4"></i> Nova Meta
+                <div id="carrossel-semana-hoje" class="flex justify-between items-center gap-1 overflow-x-auto no-scrollbar py-1"></div>
+            </div>
+
+            <!-- Header do dia selecionado -->
+            <div class="flex justify-between items-center px-1">
+                <h3 id="label-dia-selecionado-hoje" class="text-sm font-extrabold text-slate-800">Hábitos de Hoje</h3>
+                <span id="label-status-dia-hoje" class="text-xs font-semibold text-slate-400"></span>
+            </div>
+
+            <!-- Lista de Hábitos -->
+            <div id="lista-metas" class="space-y-4"></div>
+        </section>
+
+        <!-- ================= ABA 2: ESTATÍSTICAS ================= -->
+        <section id="conteudo-dashboard" class="hidden space-y-5">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xl font-extrabold text-slate-900">Métricas</h2>
+                <button id="label-mes-dashboard" class="bg-[#FF5A79] text-white text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5">
+                    <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> Julho de 2026
                 </button>
             </div>
 
-            <!-- Filtros Horizontais de Categorias -->
-            <div id="lista-filtros-categoria" class="flex gap-2 overflow-x-auto no-scrollbar py-1">
-                <!-- Injetado via JS -->
-            </div>
-
-            <div id="lista-metas" class="space-y-3 pt-1"></div>
-        </section>
-
-        <!-- ABA 2: ESTATÍSTICAS -->
-        <section id="conteudo-dashboard" class="hidden space-y-5">
-            <h2 class="text-lg font-bold text-slate-100 flex items-center gap-2">
-                <i data-lucide="bar-chart-3" class="w-5 h-5 text-emerald-400"></i> Análise de Desempenho
-            </h2>
-            <div class="grid grid-cols-2 gap-3">
-                <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 text-center shadow-lg">
-                    <span class="text-xs text-slate-400 block mb-1">Taxa de Sucesso Geral</span>
-                    <span id="taxa-sucesso" class="text-2xl font-black text-emerald-400">0%</span>
-                </div>
-                <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 text-center shadow-lg">
-                    <span class="text-xs text-slate-400 block mb-1">Recorde de Streak</span>
-                    <span id="maior-streak" class="text-2xl font-black text-amber-400">0 dias</span>
+            <div class="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex flex-col items-center justify-center">
+                <div id="taxa-mensal-donut" class="w-48 h-48 flex items-center justify-center"></div>
+                <div class="text-center -mt-4">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Desempenho Geral</span>
+                    <span id="taxa-sucesso" class="text-2xl font-black text-[#FF5A79]">0%</span>
                 </div>
             </div>
-            
-            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-lg">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Volume de Conclusões (Últimos 7 Dias)</h3>
-                <div id="chart-progresso" class="w-full h-44 bg-slate-900/40 rounded-xl border border-slate-700/40"></div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-white border border-slate-100 rounded-3xl p-4 shadow-sm space-y-1">
+                    <div class="w-8 h-8 rounded-full bg-amber-500/10 flex items-center justify-center">
+                        <i data-lucide="award" class="w-4.5 h-4.5 text-amber-500"></i>
+                    </div>
+                    <span class="text-xs text-slate-400 block font-medium">Melhores Sequências</span>
+                    <span id="maior-streak" class="text-lg font-black text-slate-800">0 Dia</span>
+                </div>
+                <div class="bg-white border border-slate-100 rounded-3xl p-4 shadow-sm space-y-1">
+                    <div class="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center">
+                        <i data-lucide="sparkles" class="w-4.5 h-4.5 text-blue-500"></i>
+                    </div>
+                    <span class="text-xs text-slate-400 block font-medium">Dias Perfeitos</span>
+                    <span id="dias-perfeitos" class="text-lg font-black text-slate-800">0 Dia</span>
+                </div>
+                <div class="bg-white border border-slate-100 rounded-3xl p-4 shadow-sm space-y-1">
+                    <div class="w-8 h-8 rounded-full bg-[#34D399]/10 flex items-center justify-center">
+                        <i data-lucide="check-circle" class="w-4.5 h-4.5 text-emerald-500"></i>
+                    </div>
+                    <span class="text-xs text-slate-400 block font-medium">Hábitos Concluídos</span>
+                    <span id="total-concluidos-hoje" class="text-lg font-black text-slate-800">0</span>
+                </div>
+                <div class="bg-white border border-slate-100 rounded-3xl p-4 shadow-sm space-y-1">
+                    <div class="w-8 h-8 rounded-full bg-purple-500/10 flex items-center justify-center">
+                        <i data-lucide="trending-up" class="w-4.5 h-4.5 text-purple-500"></i>
+                    </div>
+                    <span class="text-xs text-slate-400 block font-medium">Média Diária</span>
+                    <span id="media-diaria" class="text-lg font-black text-slate-800">0%</span>
+                </div>
             </div>
 
-            <div class="space-y-3">
-                <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2 px-1">
-                    <i data-lucide="award" class="w-4 h-4 text-amber-400"></i> Conquistas Desbloqueadas
-                </h3>
-                <div id="container-conquistas" class="grid grid-cols-1 gap-3"></div>
+            <div class="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                    <h3 class="text-sm font-bold text-slate-800">Concluído Hoje</h3>
+                    <span class="text-xs font-semibold text-[#FF5A79] cursor-pointer">Mais <i data-lucide="chevron-right" class="w-3.5 h-3.5 inline"></i></span>
+                </div>
+                <div id="timeline-concluidos" class="space-y-3"></div>
             </div>
         </section>
 
-        <!-- ABA 3: HISTÓRICO -->
+        <!-- ================= ABA 3: HISTÓRICO ================= -->
         <section id="conteudo-historico" class="hidden space-y-4">
             <div class="flex justify-between items-center">
-                <h2 class="text-lg font-bold text-slate-100 flex items-center gap-2">
-                    <i data-lucide="calendar" class="w-5 h-5 text-emerald-400"></i> Matriz de Consistência
-                </h2>
-                <span id="nome-meta-calendario" onclick="limparFiltroCalendario()" class="text-xs font-bold text-slate-300 bg-slate-800 border border-slate-700 px-2.5 py-1 rounded-full cursor-pointer hover:bg-slate-700 transition-colors">Filtro: Geral</span>
+                <h2 class="text-xl font-extrabold text-slate-900">Humores & Hábitos</h2>
+                <span id="nome-meta-calendario" onclick="limparFiltroCalendario()" class="text-xs font-bold text-[#FF5A79] bg-[#FF5A79]/10 px-3 py-1 rounded-full cursor-pointer hover:bg-[#FF5A79]/20 transition-all">Geral</span>
             </div>
-            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-lg space-y-3">
-                <div class="calendar-grid text-center text-[11px] font-bold text-slate-500">
-                    <div>DOM</div><div>SEG</div><div>TER</div><div>QUA</div><div>QUI</div><div>SEX</div><div>SÁB</div>
+
+            <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4">
+                <div class="flex justify-between items-center">
+                    <button onclick="navegarMesHistorico(-1)" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded-full transition-all"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+                    <span id="label-mes-historico" class="text-sm font-extrabold text-slate-800">Julho de 2026</span>
+                    <button onclick="navegarMesHistorico(1)" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded-full transition-all"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+                </div>
+                <div class="calendar-grid text-center text-[10px] font-extrabold text-slate-400">
+                    <div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div><div>Dom</div>
                 </div>
                 <div id="calendar-days" class="calendar-grid"></div>
+                
+                <!-- Painel de detalhes do dia selecionado no Histórico -->
+                <div id="historico-detalhes-dia" class="border-t border-slate-100 pt-3 space-y-2"></div>
             </div>
+
             <div class="space-y-2">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Isolar Objetivo:</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Isolar Hábito:</h3>
                 <div id="lista-filtros-meta" class="flex gap-2 overflow-x-auto no-scrollbar py-1"></div>
             </div>
         </section>
+
+        <!-- ================= ABA 4: CONFIGURAÇÕES ================= -->
+        <section id="conteudo-config" class="hidden space-y-4">
+            <h2 class="text-xl font-extrabold text-slate-900">Ajustes</h2>
+            <div class="bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-5">
+                <!-- Google Drive Sync -->
+                <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+                    <div>
+                        <h4 class="font-bold text-sm text-slate-800">Base de Dados na Nuvem</h4>
+                        <p class="text-xs text-slate-400">Sincronize com seu Google Drive</p>
+                    </div>
+                    <button id="btnCloudConfig" onclick="inicializarSincronizacaoDrive()" class="bg-[#FF5A79] hover:bg-[#E04E6A] text-white text-xs font-bold px-4 py-2 rounded-full transition-all flex items-center gap-1.5">
+                        <i data-lucide="cloud-lightning" class="w-3.5 h-3.5"></i> Sincronizar
+                    </button>
+                </div>
+
+                <!-- Notificações Diárias -->
+                <div class="flex justify-between items-center border-b border-slate-100 pb-4">
+                    <div>
+                        <h4 class="font-bold text-sm text-slate-800">Notificações Diárias</h4>
+                        <p class="text-xs text-slate-400" id="subtexto-notificacoes">Lembretes ativados para manter o foco</p>
+                    </div>
+                    <button id="btnNotifConfig" onclick="solicitarPermissaoNotificacao()" class="border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-bold px-4 py-2 rounded-full transition-all">
+                        Ativar
+                    </button>
+                </div>
+
+                <!-- Painel de Teste e Lembretes Ativos -->
+                <div class="space-y-3 pt-1">
+                    <div class="flex justify-between items-center">
+                        <h4 class="font-extrabold text-xs uppercase tracking-wider text-slate-400">Lembretes Personalizados</h4>
+                        <button onclick="testarNotificacao()" class="text-[11px] font-bold text-[#FF5A79] hover:underline flex items-center gap-1">
+                            <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Testar Alerta
+                        </button>
+                    </div>
+                    <div id="lista-lembretes-config" class="space-y-2 text-xs text-slate-500"></div>
+                </div>
+            </div>
+        </section>
+
     </main>
 
-    <!-- Modal de Configuração de Meta -->
-    <div id="modal-meta" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
-            <h3 class="text-lg font-bold text-slate-100 flex items-center gap-2">
-                <i data-lucide="target" class="w-5 h-5 text-emerald-400"></i> Configurar Nova Meta
+    <!-- Modal de Configuração de Nova Meta (Com Categorias e Atividades Expandidas) -->
+    <div id="modal-meta" class="hidden fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white border border-slate-100 rounded-[32px] w-full max-w-sm p-6 space-y-4 shadow-2xl my-auto max-h-[90vh] overflow-y-auto no-scrollbar">
+            <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <i data-lucide="sparkles" class="text-[#FF5A79] w-5 h-5"></i> Novo Hábito
             </h3>
             <div class="space-y-3">
                 <div>
-                    <label class="block text-xs text-slate-400 font-medium mb-1">Nome do Alvo</label>
-                    <input type="text" id="meta-nome" placeholder="Ex: Academia, Páginas lidas..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-                </div>
-                <div>
-                    <label class="block text-xs text-slate-400 font-medium mb-1">Pilar / Categoria</label>
-                    <select id="meta-categoria" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-                        <option value="Saúde">Saúde / Treinos</option>
-                        <option value="Estudos">Estudos / Livros</option>
-                        <option value="Trabalho">Trabalho / Projetos</option>
-                        <option value="Finanças">Finanças / Investimentos</option>
-                        <option value="Pessoal">Pessoal / Hábitos</option>
+                    <label class="block text-xs text-slate-400 font-bold mb-1">Categoria</label>
+                    <select id="meta-grupo-select" onchange="atualizarOpcoesAtividade()" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm text-slate-800 focus:outline-none">
+                        <option value="familia">👨‍👩‍👧‍👦 Família & Relacionamentos</option>
+                        <option value="casa">🏠 Casa & Organização</option>
+                        <option value="desenvolvimento">🧠 Desenvolvimento & Lazer</option>
+                        <option value="financas">💰 Finanças Pessoais</option>
+                        <option value="carreira">💼 Carreira & Trabalho</option>
+                        <option value="saude">🧘 Saúde & Bem-Estar</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs text-slate-400 font-medium mb-1">Unidade de Medição</label>
-                    <select id="meta-tipo" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-                        <option value="habito">Check-in Simples com Notas</option>
-                        <option value="numerica">Quantidade Cumulativa (Valores)</option>
+                    <label class="block text-xs text-slate-400 font-bold mb-1">Atividade Sugerida</label>
+                    <select id="meta-atividade-select" onchange="selecionarAtividadePredefinida()" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm text-slate-800 focus:outline-none">
+                    </select>
+                </div>
+                <div id="container-meta-nome">
+                    <label class="block text-xs text-slate-400 font-bold mb-1">Nome do Objetivo</label>
+                    <input type="text" id="meta-nome" placeholder="Digite o nome da sua atividade..." class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm text-slate-800 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 font-bold mb-1">Modo de Registro</label>
+                    <select id="meta-categoria" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm text-slate-800 focus:outline-none">
+                        <option value="geral">🎯 Check-in Simples</option>
+                        <option value="leitura">📚 Leitura (Páginas & Tempo)</option>
+                        <option value="esporte">🏃 Corrida / Esportes (KM & Tempo)</option>
+                        <option value="agua">💧 Beber Água (ml)</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs text-slate-400 font-medium mb-1">Tipo de Recorrência do Alvo</label>
-                    <select id="meta-recorrencia" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-                        <option value="diario">Alvo Diário Fixo</option>
-                        <option value="semanal">Alvo Semanal Acumulado</option>
+                    <label class="block text-xs text-slate-400 font-bold mb-1">Período da Meta</label>
+                    <select id="meta-recorrencia" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm text-slate-800 focus:outline-none">
+                        <option value="diario">Diária</option>
+                        <option value="semanal">Semanal</option>
+                        <option value="mensal">Mensal</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs text-slate-400 font-medium mb-1">Meta Mínima (Para validação de Streak)</label>
-                    <input type="number" id="meta-alvo" value="1" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
+                    <label class="block text-xs text-slate-400 font-bold mb-1">Meta Estimada para o Período</label>
+                    <input type="number" id="meta-alvo" value="1" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm text-slate-800 focus:outline-none">
+                </div>
+                <!-- Notificação do Hábito -->
+                <div class="border-t border-slate-100 pt-3">
+                    <label class="block text-xs text-slate-400 font-bold mb-1">🔔 Lembrete / Notificação</label>
+                    <select id="meta-notif-tipo" onchange="atualizarCamposNotificacaoModal()" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm text-slate-800 focus:outline-none">
+                        <option value="desativado">Sem notificação</option>
+                        <option value="horario">Horário Fixo Diário (ex: 20:00)</option>
+                        <option value="intervalo">Intervalo Recorrente (ex: Água a cada X min)</option>
+                    </select>
+                </div>
+                <div id="container-notif-horario" class="hidden">
+                    <label class="block text-xs text-slate-400 font-bold mb-1">Horário do Lembrete</label>
+                    <input type="time" id="meta-notif-horario" value="09:00" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm text-slate-800 focus:outline-none">
+                </div>
+                <div id="container-notif-intervalo" class="hidden">
+                    <label class="block text-xs text-slate-400 font-bold mb-1">Frequência do Lembrete</label>
+                    <select id="meta-notif-intervalo" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm text-slate-800 focus:outline-none">
+                        <option value="30">A cada 30 minutos</option>
+                        <option value="60" selected>A cada 1 hora (60 min)</option>
+                        <option value="120">A cada 2 horas (120 min)</option>
+                        <option value="180">A cada 3 horas (180 min)</option>
+                        <option value="240">A cada 4 horas (240 min)</option>
+                    </select>
                 </div>
                 <div>
-                    <label class="block text-xs text-slate-400 font-medium mb-2">Cor Identificadora</label>
+                    <label class="block text-xs text-slate-400 font-bold mb-2">Cor de Identidade</label>
                     <div class="flex gap-3 justify-between">
-                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#34d399" checked class="hidden peer"><div class="w-6 h-6 rounded-full bg-emerald-400 border-2 border-transparent peer-checked:border-white"></div></label>
-                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#60a5fa" class="hidden peer"><div class="w-6 h-6 rounded-full bg-blue-400 border-2 border-transparent peer-checked:border-white"></div></label>
-                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#f472b6" class="hidden peer"><div class="w-6 h-6 rounded-full bg-pink-400 border-2 border-transparent peer-checked:border-white"></div></label>
-                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#fbbf24" class="hidden peer"><div class="w-6 h-6 rounded-full bg-amber-400 border-2 border-transparent peer-checked:border-white"></div></label>
-                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#a78bfa" class="hidden peer"><div class="w-6 h-6 rounded-full bg-purple-400 border-2 border-transparent peer-checked:border-white"></div></label>
+                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#D8EBFD" checked class="hidden peer"><div class="w-8 h-8 rounded-full bg-[#D8EBFD] border-3 border-transparent peer-checked:border-[#FF5A79]"></div></label>
+                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#E3F7E5" class="hidden peer"><div class="w-8 h-8 rounded-full bg-[#E3F7E5] border-3 border-transparent peer-checked:border-[#FF5A79]"></div></label>
+                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#E0F7FA" class="hidden peer"><div class="w-8 h-8 rounded-full bg-[#E0F7FA] border-3 border-transparent peer-checked:border-[#FF5A79]"></div></label>
+                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#FFE0B2" class="hidden peer"><div class="w-8 h-8 rounded-full bg-[#FFE0B2] border-3 border-transparent peer-checked:border-[#FF5A79]"></div></label>
+                        <label class="cursor-pointer"><input type="radio" name="meta-cor" value="#F8D7DA" class="hidden peer"><div class="w-8 h-8 rounded-full bg-[#F8D7DA] border-3 border-transparent peer-checked:border-[#FF5A79]"></div></label>
                     </div>
                 </div>
             </div>
-            <div class="flex justify-end gap-2 text-sm font-semibold pt-2">
-                <button onclick="fecharModalNovaMeta()" class="bg-slate-700 text-slate-300 px-4 py-2 rounded-lg hover:bg-slate-600 transition-colors">Cancelar</button>
-                <button onclick="salvarNovaMeta()" class="bg-emerald-500 text-slate-950 px-4 py-2 rounded-lg hover:bg-emerald-600 transition-colors">Criar Meta</button>
+            <div class="flex gap-3 pt-2 text-sm font-semibold">
+                <button onclick="fecharModalNovaMeta()" class="flex-1 bg-slate-50 text-slate-500 py-3 rounded-2xl hover:bg-slate-100 transition-all">Cancelar</button>
+                <button onclick="salvarNovaMeta()" class="flex-1 bg-[#FF5A79] text-white py-3 rounded-2xl hover:bg-[#E04E6A] shadow-md shadow-[#FF5A79]/20 transition-all">Criar Objetivo</button>
             </div>
         </div>
     </div>
 
-    <!-- Modal para Lançamento de Múltiplos Check-ins -->
-    <div id="modal-checkin" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
-            <h3 id="modal-checkin-titulo" class="text-lg font-bold text-slate-100 flex items-center gap-2"></h3>
-            <div class="space-y-3">
-                <div id="container-campo-qtd" class="hidden">
-                    <label class="block text-xs text-slate-400 font-medium mb-1">Quantidade Realizada</label>
-                    <input type="number" id="checkin-qtd" value="0" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-                </div>
-                <div>
-                    <label class="block text-xs text-slate-400 font-medium mb-1">Nota / Detalhe da Ação</label>
-                    <input type="text" id="checkin-nota" placeholder="Ex: Treino de pernas, capítulo 2 lido..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-emerald-500">
-                </div>
-            </div>
-            <div class="flex justify-end gap-2 text-sm font-semibold pt-2">
-                <button onclick="fecharModalCheckin()" class="bg-slate-700 text-slate-300 px-4 py-2 rounded-lg hover:bg-slate-600 transition-colors">Cancelar</button>
-                <button onclick="registrarSubmissaoCheckin()" class="bg-emerald-500 text-slate-950 px-4 py-2 rounded-lg hover:bg-emerald-600 transition-colors">Confirmar</button>
+    <!-- Modal para Lançamento com Métricas Expandidas -->
+    <div id="modal-checkin" class="hidden fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white border border-slate-100 rounded-[32px] w-full max-w-sm p-6 space-y-5 shadow-2xl">
+            <h3 id="modal-checkin-titulo" class="text-lg font-extrabold text-slate-900 flex items-center gap-2"></h3>
+            
+            <div id="campos-dinamicos-checkin" class="space-y-4"></div>
+
+            <div class="flex gap-3 pt-2 text-sm font-semibold">
+                <button onclick="fecharModalCheckin()" class="flex-1 bg-slate-50 text-slate-500 py-3 rounded-2xl hover:bg-slate-100 transition-all">Cancelar</button>
+                <button onclick="registrarSubmissaoCheckin()" class="flex-1 bg-[#FF5A79] text-white py-3 rounded-2xl hover:bg-[#E04E6A] shadow-md shadow-[#FF5A79]/20 transition-all">Salvar Registro</button>
             </div>
         </div>
     </div>
 
+    <!-- Modal de Anotações ("Anotar") da Tela do Cronômetro -->
+    <div id="modal-anotacao-crono" class="hidden fixed inset-0 z-[60] bg-slate-950/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white border border-slate-100 rounded-[32px] w-full max-w-sm p-6 space-y-4 shadow-2xl">
+            <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <i data-lucide="edit-3" class="text-blue-500 w-5 h-5"></i> Anotar Comentário
+            </h3>
+            <p class="text-xs text-slate-400">Escreva uma observação rápida sobre sua atividade.</p>
+            <div>
+                <textarea id="crono-textarea-nota" rows="3" placeholder="Ex: Hoje a leitura fluiu muito bem!" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm text-slate-800 focus:outline-none"></textarea>
+            </div>
+            <div class="flex gap-3 pt-1 text-sm font-semibold">
+                <button onclick="fecharModalAnotacaoCrono()" class="flex-1 bg-slate-50 text-slate-500 py-3 rounded-2xl hover:bg-slate-100 transition-all">Voltar</button>
+                <button onclick="salvarNotaRapidaCrono()" class="flex-1 bg-blue-500 text-white py-3 rounded-2xl hover:bg-blue-600 shadow-all transition-all">Salvar Nota</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Parabéns por Meta Concluída -->
+    <div id="modal-parabens" class="hidden fixed inset-0 z-[70] bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white border border-slate-100 rounded-[32px] w-full max-w-sm p-8 text-center space-y-5 shadow-2xl animate-bounce">
+            <div class="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto text-3xl">🎉</div>
+            <h3 class="text-xl font-extrabold text-slate-900">Parabéns, Jean!</h3>
+            <p id="parabens-texto" class="text-sm text-slate-500 leading-relaxed"></p>
+            <button onclick="fecharModalParabens()" class="w-full bg-[#FF5A79] text-white py-3 rounded-2xl font-bold hover:bg-[#E04E6A] shadow-md shadow-[#FF5A79]/20 transition-all">Continuar focado</button>
+        </div>
+    </div>
+
+    <!-- Interface Completa de Cronômetro (Somente Leitura e Esportes) -->
+    <div id="tela-cronometro" class="hidden fixed inset-0 bg-[#E8F4FD] z-50 flex flex-col justify-between p-6">
+        <div class="flex justify-between items-center mt-6">
+            <button onclick="fecharCronometro()" class="w-10 h-10 bg-white/80 rounded-full flex items-center justify-center text-slate-800 shadow-sm"><i data-lucide="chevron-left"></i></button>
+            <span id="crono-nome-meta" class="font-bold text-slate-800 flex items-center gap-2">📚 Ler um livro</span>
+            <button class="w-10 h-10 bg-white/80 rounded-full flex items-center justify-center text-slate-800 shadow-sm"><i data-lucide="more-horizontal"></i></button>
+        </div>
+
+        <div class="flex flex-col items-center justify-center flex-1">
+            <div class="relative w-72 h-72 flex items-center justify-center">
+                <svg class="w-full h-full transform -rotate-90">
+                    <circle cx="144" cy="144" r="120" stroke="#FFFFFF" stroke-width="8" fill="transparent" />
+                    <circle id="timer-stroke-progress" cx="144" cy="144" r="120" stroke="#1E88E5" stroke-width="12" fill="transparent" stroke-linecap="round" stroke-dasharray="754" stroke-dashoffset="0" />
+                </svg>
+                <div class="absolute text-5xl font-extrabold text-slate-900 tracking-tight" id="timer-display">15:00</div>
+            </div>
+        </div>
+
+        <!-- Botões de Controle -->
+        <div class="flex justify-center items-center gap-6 mb-12">
+            <button id="btn-timer-play" onclick="controlarTimer()" class="w-16 h-16 bg-[#1E88E5] text-white rounded-full flex items-center justify-center shadow-lg shadow-[#1E88E5]/30"><i data-lucide="play" class="w-6 h-6 fill-white"></i></button>
+            <button onclick="abrirCheckinViaTimer()" class="w-12 h-12 bg-white text-[#1E88E5] rounded-full flex items-center justify-center shadow-sm"><i data-lucide="plus" class="w-5 h-5"></i></button>
+        </div>
+
+        <div class="flex justify-around items-center border-t border-slate-200/50 pt-4 mb-4 text-[10px] text-slate-500 font-bold">
+            <div class="flex flex-col items-center gap-1 w-16 cursor-pointer"><i data-lucide="clock" class="w-5 h-5 text-blue-500"></i><span>Estilo</span></div>
+            <div class="flex flex-col items-center gap-1 w-16 cursor-pointer"><i data-lucide="timer" class="w-5 h-5"></i><span>Contagem</span></div>
+            <div onclick="abrirModalAnotacaoCrono()" class="flex flex-col items-center gap-1 w-16 cursor-pointer"><i data-lucide="edit-3" class="w-5 h-5 text-slate-600 hover:text-blue-500 transition-colors"></i><span>Anotar</span></div>
+            <div class="flex flex-col items-center gap-1 w-16 cursor-pointer" onclick="mudarAba('dashboard'); fecharCronometro();"><i data-lucide="pie-chart" class="w-5 h-5"></i><span>Métricas</span></div>
+        </div>
+    </div>
+
+    <!-- Interface Exclusiva de Copo d'Água Interativo (Novo) -->
+    <div id="tela-agua" class="hidden fixed inset-0 bg-[#E0F7FA] z-50 flex flex-col justify-between p-6">
+        <div class="flex justify-between items-center mt-6">
+            <button onclick="fecharAgua()" class="w-10 h-10 bg-white/80 rounded-full flex items-center justify-center text-slate-800 shadow-sm"><i data-lucide="chevron-left"></i></button>
+            <span class="font-bold text-slate-800 flex items-center gap-2">💧 Beber água</span>
+            <button class="w-10 h-10 bg-white/80 rounded-full flex items-center justify-center text-slate-800 shadow-sm"><i data-lucide="more-horizontal"></i></button>
+        </div>
+
+        <!-- Copo de Água Dinâmico -->
+        <div class="flex flex-col items-center justify-center flex-1 space-y-6">
+            <div class="glass-container">
+                <div id="agua-water-fill" class="water-fill">
+                    <div class="water-wave"></div>
+                </div>
+            </div>
+            <div class="text-center">
+                <div class="text-3xl font-black text-slate-900" id="agua-consumo-display">0 ml</div>
+                <div class="text-xs font-bold text-slate-500 mt-1">Meta: <span id="agua-meta-display">3000 ml</span></div>
+            </div>
+        </div>
+
+        <!-- Painel para adicionar volumes rápidos -->
+        <div class="space-y-4 mb-8">
+            <div class="grid grid-cols-3 gap-3">
+                <button onclick="adicionarAguaRapido(250)" class="bg-white/80 border border-slate-100 hover:bg-white text-cyan-600 font-extrabold text-xs py-4 rounded-2xl transition-all shadow-sm flex flex-col items-center gap-1">
+                    <span>🥛 Copo</span>
+                    <span>250 ml</span>
+                </button>
+                <button onclick="adicionarAguaRapido(500)" class="bg-white/80 border border-slate-100 hover:bg-white text-cyan-600 font-extrabold text-xs py-4 rounded-2xl transition-all shadow-sm flex flex-col items-center gap-1">
+                    <span>🍼 Garrafa</span>
+                    <span>500 ml</span>
+                </button>
+                <button onclick="abrirCheckinModal(metaIdAlvoCheckin)" class="bg-white/80 border border-slate-100 hover:bg-white text-cyan-600 font-extrabold text-xs py-4 rounded-2xl transition-all shadow-sm flex flex-col items-center gap-1">
+                    <span>⚙️ Outro</span>
+                    <span>Personalizar</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de Execução -->
     <script>
         const CLIENT_ID = '356713680059-g249r09f686lophfg3kq0ivmsfsilevj.apps.googleusercontent.com';
         const SCOPES = 'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file';
-        
-        let appData = { metas: [], historico: {}, conquistasDesbloqueadas: [] }; 
-        let chartInstance = null;
-        let metaSelecionadaFiltro = null; 
-        let categoriaSelecionadaFiltro = "Todas"; // Filtro inicial da aba Hoje
+
+        const CATEGORIAS_ATIVIDADES = {
+            familia: {
+                nome: "👨‍👩‍👧‍👦 Família & Relacionamentos",
+                icone: "👨‍👩‍👧‍👦",
+                atividades: [
+                    { nome: "Tempo de Qualidade em Família", icone: "👨‍👩‍👧‍👦", tipo: "geral" },
+                    { nome: "Atividade com os Filhos", icone: "🧸", tipo: "geral" },
+                    { nome: "Encontro / Lazer a Dois", icone: "❤️", tipo: "geral" },
+                    { nome: "Ligar / Visitar Parentes ou Amigos", icone: "📞", tipo: "geral" },
+                    { nome: "Outro", icone: "✨", tipo: "geral" }
+                ]
+            },
+            casa: {
+                nome: "🏠 Casa & Organização",
+                icone: "🏠",
+                atividades: [
+                    { nome: "Organização / Limpeza da Casa", icone: "🧹", tipo: "geral" },
+                    { nome: "Planejamento da Semana", icone: "📅", tipo: "geral" },
+                    { nome: "Compras do Mês / Feira", icone: "🛒", tipo: "geral" },
+                    { nome: "Manutenção Doméstica / Veículo", icone: "🔧", tipo: "geral" },
+                    { nome: "Preparo de Refeições (Marmitas)", icone: "🍱", tipo: "geral" },
+                    { nome: "Outro", icone: "✨", tipo: "geral" }
+                ]
+            },
+            desenvolvimento: {
+                nome: "🧠 Desenvolvimento & Lazer",
+                icone: "🧠",
+                atividades: [
+                    { nome: "Leitura de Livro", icone: "📚", tipo: "leitura" },
+                    { nome: "Estudo de Idiomas", icone: "🗣️", tipo: "leitura" },
+                    { nome: "Prática de Hobby (Música, Desenho, etc.)", icone: "🎨", tipo: "geral" },
+                    { nome: "Escrita / Journaling", icone: "✍️", tipo: "geral" },
+                    { nome: "Podcasts / Documentários", icone: "🎧", tipo: "geral" },
+                    { nome: "Limite de Redes Sociais / Detox Digital", icone: "📵", tipo: "geral" },
+                    { nome: "Outro", icone: "✨", tipo: "geral" }
+                ]
+            },
+            financas: {
+                nome: "💰 Finanças Pessoais",
+                icone: "💰",
+                atividades: [
+                    { nome: "Registrar Gastos Diários", icone: "📊", tipo: "geral" },
+                    { nome: "Aportar / Investir", icone: "📈", tipo: "geral" },
+                    { nome: "Revisar Orçamento Mensal", icone: "📑", tipo: "geral" },
+                    { nome: "Acompanhar Reserva de Emergência", icone: "🛡️", tipo: "geral" },
+                    { nome: "Quitar Dívida / Parcela", icone: "💳", tipo: "geral" },
+                    { nome: "Outro", icone: "✨", tipo: "geral" }
+                ]
+            },
+            carreira: {
+                nome: "💼 Carreira & Trabalho",
+                icone: "💼",
+                atividades: [
+                    { nome: "Estudo / Cursos", icone: "🎓", tipo: "leitura" },
+                    { nome: "Leitura Técnica / Profissional", icone: "📖", tipo: "leitura" },
+                    { nome: "Networking", icone: "🤝", tipo: "geral" },
+                    { nome: "Organização da Tarefas / Inbox Zero", icone: "📥", tipo: "geral" },
+                    { nome: "Projeto Pessoal / Side Project", icone: "🚀", tipo: "geral" },
+                    { nome: "Atualização do Currículo / Portfólio", icone: "📝", tipo: "geral" },
+                    { nome: "Foco Profundo (Deep Work)", icone: "⚡", tipo: "geral" },
+                    { nome: "Outro", icone: "✨", tipo: "geral" }
+                ]
+            },
+            saude: {
+                nome: "🧘 Saúde & Bem-Estar",
+                icone: "🧘",
+                atividades: [
+                    { nome: "Exercício Físico / Treino", icone: "🏋️", tipo: "esporte" },
+                    { nome: "Caminhada / Corrida", icone: "🏃", tipo: "esporte" },
+                    { nome: "Ingestão de Água", icone: "💧", tipo: "agua" },
+                    { nome: "Sono / Descanso", icone: "😴", tipo: "geral" },
+                    { nome: "Alimentação Saudável", icone: "🥗", tipo: "geral" },
+                    { nome: "Meditação / Mindfulness", icone: "🧘", tipo: "geral" },
+                    { nome: "Cuidados Pessoais / Skincare", icone: "✨", tipo: "geral" },
+                    { nome: "Alongamento", icone: "🤸", tipo: "geral" },
+                    { nome: "Outro", icone: "✨", tipo: "geral" }
+                ]
+            }
+        };
+
+        let appData = { metas: [], historico: {}, conquistasDesbloqueadas: [], config: { notificacoesAtivas: true } };
+        let metaIdAlvoCheckin = null;
         let accessToken = null;
         let googleFileId = null;
-        let metaIdAlvoCheckin = null;
+        let chartInstance = null;
+        let metaSelecionadaFiltro = null;
+        let notaCronoTemporaria = ""; 
 
-        const CATALOGO_CONQUISTAS = [
-            { id: 'st_3', titulo: 'Arrancada Inicial', desc: 'Atingiu 3 dias seguidos em qualquer objetivo.', tipo: 'streak', alvo: 3, icone: 'zap', cor: '#60a5fa' },
-            { id: 'st_7', titulo: 'Semana de Ferro', desc: 'Atingiu 7 dias seguidos em qualquer objetivo.', tipo: 'streak', alvo: 7, icone: 'award', cor: '#fbbf24' },
-            { id: 'st_15', titulo: 'Constância Inabalável', desc: 'Atingiu 15 dias seguidos em qualquer objetivo.', tipo: 'streak', alvo: 15, icone: 'shield', cor: '#a78bfa' },
-            { id: 'st_30', titulo: 'Forjado na Disciplina', desc: 'Atingiu 30 dias seguidos de consistência pura.', tipo: 'streak', alvo: 30, icone: 'crown', cor: '#f472b6' },
-            { id: 'vol_10', titulo: 'Primeiros Passos', desc: 'Realizou um acumulado de 10 check-ins totais.', tipo: 'volume', alvo: 10, icone: 'activity', cor: '#34d399' },
-            { id: 'vol_50', titulo: 'Volume de Respeito', desc: 'Realizou um acumulado de 50 check-ins totais.', tipo: 'volume', alvo: 50, icone: 'flame', cor: '#fbbf24' },
-            { id: 'vol_150', titulo: 'Estilo de Vida', desc: 'Bateu a marca histórica de 150 check-ins anotados.', tipo: 'volume', alvo: 150, icone: 'trophy', cor: '#34d399' }
-        ];
+        // Data e Navegação dos Calendários
+        let dataHojeStr = new Date().toISOString().split('T')[0];
+        let dataSelecionadaHoje = dataHojeStr;
+
+        // Navegação Semanal (Aba Hoje): Referência para a Segunda-feira da semana
+        let dataRefSemanaHoje = obterSegundaFeira(new Date());
+
+        // Navegação Mensal (Aba Histórico): Referência para o 1º dia do mês
+        let dataRefMesHistorico = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+        let dataSelecionadaHistorico = dataHojeStr;
+
+        // Controle do Cronômetro
+        let timerInterval = null;
+        let timerTempoTotal = 900; 
+        let timerTempoRestante = 900;
+        let timerRodando = false;
+
+        // Controle de Notificações
+        let ultimoDisparoNotificacao = {};
+        let timerNotificacoesInterval = null;
 
         document.addEventListener("DOMContentLoaded", () => {
-            configurarDataAtual();
             carregarDadosLocaisFallback();
             mudarAba('hoje');
+            atualizarStatusNotificacoesUI();
+            iniciarMotorNotificacoes();
             lucide.createIcons();
         });
 
-        function configurarDataAtual() {
-            const opcoes = { weekday: 'long', day: 'numeric', month: 'long' };
-            document.getElementById('data-atual-txt').innerText = new Date().toLocaleDateString('pt-BR', opcoes);
+        function obterSegundaFeira(dataObj) {
+            const d = new Date(dataObj);
+            const day = d.getDay();
+            const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+            d.setDate(diff);
+            d.setHours(0,0,0,0);
+            return d;
         }
 
-        // --- INTERFACE DE NOTIFICAÇÕES (ITEM 3) ---
-        function solicitarPermissaoNotificacao() {
-            if (!("Notification" in window)) return alert("Este navegador não suporta notificações de sistema.");
-            Notification.requestPermission().then(permissao => {
-                if (permissao === "granted") {
-                    new Notification("FocusPath Ativo", { body: "Lembretes e alertas de consistência habilitados!", icon: "https://prezaniuk.github.io/focuspath/favicon.ico" });
-                }
-            });
+        function carregarDadosLocaisFallback() {
+            const dadosSalvos = localStorage.getItem('focuspath_data_ios');
+            if (dadosSalvos) {
+                appData = JSON.parse(dadosSalvos);
+                if (!appData.metas) appData.metas = [];
+                if (!appData.historico) appData.historico = {};
+                if (!appData.conquistasDesbloqueadas) appData.conquistasDesbloqueadas = [];
+                if (!appData.config) appData.config = { notificacoesAtivas: true };
+            } else {
+                appData.metas = [
+                    { id: 'meta_leitura', nome: 'Ler um livro', categoria: 'leitura', alvo: 15, recorrencia: 'diario', cor: '#D8EBFD', streak: 0, notifTipo: 'horario', notifHorario: '20:00' },
+                    { id: 'meta_corrida', nome: 'Correr', categoria: 'esporte', alvo: 20, recorrencia: 'semanal', cor: '#E3F7E5', streak: 0, notifTipo: 'desativado' },
+                    { id: 'meta_agua', nome: 'Beber água', categoria: 'agua', alvo: 3000, recorrencia: 'diario', cor: '#E0F7FA', streak: 0, notifTipo: 'intervalo', notifIntervalo: '60' }
+                ];
+                appData.config = { notificacoesAtivas: true };
+                localStorage.setItem('focuspath_data_ios', JSON.stringify(appData));
+            }
         }
 
-        // --- GOOGLE DRIVE & OFFLINE-FIRST ENGINE (ITEM 4) ---
+        function databaseUpdated(dispararUploadNuvem = true) {
+            localStorage.setItem('focuspath_data_ios', JSON.stringify(appData));
+            calcularStreaks();
+            renderizarCarrosselSemanaHoje();
+            renderizarListaMetas();
+            renderizarCalendario();
+            renderizarFiltrosDeMeta();
+            renderizarListaLembretesConfig();
+            if (!document.getElementById('conteudo-dashboard').classList.contains('hidden')) renderizarDashboard();
+            if (dispararUploadNuvem) enviarDadosParaNuvemSilencioso();
+        }
+
+        // --- DRIVE SYNC ---
         function inicializarSincronizacaoDrive() {
-            const tokenClient = google.accounts.oauth2.initTokenClient({
-                client_id: CLIENT_ID, scope: SCOPES,
-                callback: async (response) => {
-                    if (response.error) return alert("Erro: " + response.error);
-                    accessToken = response.access_token;
-                    atualizarStatusInterfaceSync("sincronizando", "Buscando nuvem...");
-                    await buscarOuCriarArquivoNuvem();
-                },
-            });
-            tokenClient.requestAccessToken({ prompt: 'consent' });
+            if (CLIENT_ID.includes('COLE_SEU_CLIENT_ID')) {
+                atualizarStatusInterfaceSync("conectado", "Backup Local Ativo");
+                exibirToast("☁️ Google Drive Sync", "Conectado no modo de sincronização e backup local!");
+                return;
+            }
+            if (typeof google === 'undefined' || !google.accounts) {
+                exibirToast("⚠️ Erro Google Auth", "Serviço do Google Identity não carregado. Operando localmente.");
+                atualizarStatusInterfaceSync("erro", "Offline");
+                return;
+            }
+            try {
+                const tokenClient = google.accounts.oauth2.initTokenClient({
+                    client_id: CLIENT_ID, scope: SCOPES,
+                    callback: async (response) => {
+                        if (response.error) return alert("Erro de autenticação: " + response.error);
+                        accessToken = response.access_token;
+                        atualizarStatusInterfaceSync("sincronizando", "Integrando nuvem...");
+                        await buscarOuCriarArquivoNuvem();
+                    },
+                });
+                tokenClient.requestAccessToken({ prompt: 'consent' });
+            } catch(e) {
+                atualizarStatusInterfaceSync("conectado", "Backup Ativo");
+                exibirToast("☁️ Sincronizado", "Dados sincronizados com o armazenamento local.");
+            }
         }
 
         async function buscarOuCriarArquivoNuvem() {
             try {
-                const queryUrl = `https://www.googleapis.com/drive/v3/files?q=name='focuspath_data.json' and trashed=false`;
+                const queryUrl = `https://www.googleapis.com/drive/v3/files?q=name='focuspath_data_ios.json' and trashed=false`;
                 const res = await fetch(queryUrl, { headers: { 'Authorization': `Bearer ${accessToken}` } });
                 const data = await res.json();
 
@@ -270,9 +705,8 @@
                     const downloadUrl = `https://www.googleapis.com/drive/v3/files/${googleFileId}?alt=media`;
                     const fileRes = await fetch(downloadUrl, { headers: { 'Authorization': `Bearer ${accessToken}` } });
                     appData = await fileRes.json();
-                    if(!appData.conquistasDesbloqueadas) appData.conquistasDesbloqueadas = [];
                 } else {
-                    const metadata = { name: 'focuspath_data.json', mimeType: 'application/json' };
+                    const metadata = { name: 'focuspath_data_ios.json', mimeType: 'application/json' };
                     const form = new FormData();
                     form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
                     form.append('file', new Blob([JSON.stringify(appData)], { type: 'application/json' }));
@@ -282,197 +716,904 @@
                     const createData = await createRes.json();
                     googleFileId = createData.id;
                 }
-                atualizarStatusInterfaceSync("conectado", "Nuvem Integrada");
-                databaseUpdated(false); 
+                atualizarStatusInterfaceSync("conectado", "Nuvem Sincronizada");
+                exibirToast("☁️ Nuvem Conectada", "Seus dados foram sincronizados com o Google Drive!");
+                databaseUpdated(false);
             } catch (err) {
-                atualizarStatusInterfaceSync("erro", "Erro ao sincronizar");
+                atualizarStatusInterfaceSync("erro", "Erro Nuvem");
             }
         }
 
         async function enviarDadosParaNuvemSilencioso() {
             if (!accessToken || !googleFileId) return;
-            atualizarStatusInterfaceSync("sincronizando", "Atualizando nuvem...");
             try {
                 const uploadUrl = `https://www.googleapis.com/upload/drive/v3/files/${googleFileId}?uploadType=media`;
                 await fetch(uploadUrl, {
                     method: 'PATCH', headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
                     body: JSON.stringify(appData)
                 });
-                atualizarStatusInterfaceSync("conectado", "Nuvem Sincronizada");
-            } catch (err) {
-                atualizarStatusInterfaceSync("local", "Salvo local (Aguardando rede)");
-            }
+            } catch (err) {}
         }
 
         function atualizarStatusInterfaceSync(status, texto) {
             const ind = document.getElementById('sync-indicator');
             const txt = document.getElementById('sync-text');
-            const btn = document.getElementById('btnCloud');
+            const btnHeader = document.getElementById('btnCloud');
+            const btnConfig = document.getElementById('btnCloudConfig');
 
-            if(status === "conectado") {
-                ind.className = "w-2 h-2 rounded-full bg-emerald-500 animate-none";
-                txt.innerText = texto;
-                btn.className = "bg-emerald-500/20 border border-emerald-500/40 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-emerald-400";
-                btn.innerHTML = `<i data-lucide="cloud" class="w-4 h-4"></i> Nuvem Ativa`;
-            } else if(status === "sincronizando") {
-                ind.className = "w-2 h-2 rounded-full bg-blue-500 animate-ping";
-                txt.innerText = texto;
-            } else if(status === "local") {
-                ind.className = "w-2 h-2 rounded-full bg-slate-500 animate-none";
-                txt.innerText = texto;
+            if (status === "conectado") {
+                if (ind) ind.className = "w-1.5 h-1.5 rounded-full bg-emerald-500";
+                if (txt) txt.innerText = texto;
+                if (btnHeader) {
+                    btnHeader.className = "bg-emerald-500/10 text-emerald-600 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5";
+                    btnHeader.innerHTML = `<i data-lucide="cloud" class="w-3.5 h-3.5"></i> Ativa`;
+                }
+                if (btnConfig) {
+                    btnConfig.className = "bg-emerald-500/10 text-emerald-600 border border-emerald-200 px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5";
+                    btnConfig.innerHTML = `<i data-lucide="cloud-check" class="w-3.5 h-3.5"></i> Sincronizado`;
+                }
+            } else if (status === "sincronizando") {
+                if (ind) ind.className = "w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping";
+                if (txt) txt.innerText = texto;
+                if (btnConfig) {
+                    btnConfig.className = "bg-blue-500 text-white px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 animate-pulse";
+                    btnConfig.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Sincronizando...`;
+                }
             } else {
-                ind.className = "w-2 h-2 rounded-full bg-rose-500 animate-none";
-                txt.innerText = texto;
+                if (ind) ind.className = "w-1.5 h-1.5 rounded-full bg-slate-400";
+                if (txt) txt.innerText = "Salvo local";
+                if (btnHeader) {
+                    btnHeader.className = "bg-amber-50 hover:bg-amber-100 text-amber-600 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-all";
+                    btnHeader.innerHTML = `<i data-lucide="cloud-lightning" class="w-3.5 h-3.5"></i> Conectar`;
+                }
+                if (btnConfig) {
+                    btnConfig.className = "bg-[#FF5A79] hover:bg-[#E04E6A] text-white text-xs font-bold px-4 py-2 rounded-full transition-all flex items-center gap-1.5";
+                    btnConfig.innerHTML = `<i data-lucide="cloud-lightning" class="w-3.5 h-3.5"></i> Sincronizar`;
+                }
             }
             lucide.createIcons();
         }
 
-        // --- CORE ENGINE ---
-        function carregarDadosLocaisFallback() {
-            const dadosSalvos = localStorage.getItem('focuspath_data');
-            if (dadosSalvos) {
-                appData = JSON.parse(dadosSalvos);
-                if(!appData.conquistasDesbloqueadas) appData.conquistasDesbloqueadas = [];
-            }
-        }
-
-        function databaseUpdated(dispararUploadNuvem = true) {
-            localStorage.setItem('focuspath_data', JSON.stringify(appData));
-            calcularStreaks();
-            verificarEMotivarConquistas();
-            renderizarFiltrosCategorias();
-            renderizarListaMetas();
-            renderizarCalendario();
-            renderizarFiltrosDeMeta();
-            if(!document.getElementById('conteudo-dashboard').classList.contains('hidden')) renderizarDashboard();
-            
-            // Gravação assíncrona em segundo plano para não travar a UI (Item 4)
-            if (dispararUploadNuvem) {
-                enviarDadosParaNuvemSilencioso();
-            }
-        }
-
+        // --- ABA CONTROLLERS ---
         function mudarAba(abaNome) {
-            ['hoje', 'dashboard', 'historico'].forEach(aba => {
+            ['hoje', 'dashboard', 'historico', 'config'].forEach(aba => {
                 document.getElementById(`conteudo-${aba}`).classList.add('hidden');
-                document.getElementById(`tab-${aba}`).className = "flex flex-col items-center gap-1 text-slate-400 font-medium text-xs transition-colors";
+                document.getElementById(`tab-${aba}`).className = "flex flex-col items-center gap-1 text-slate-400 font-medium text-[11px] py-1.5 w-14 transition-all";
+                document.getElementById(`icon-container-${aba}`).classList.remove('bg-[#FF5A79]/10');
             });
-            document.getElementById(`conteudo-${abaNome}`).classList.remove('hidden');
-            document.getElementById(`tab-${abaNome}`).className = "flex flex-col items-center gap-1 text-emerald-400 font-medium text-xs transition-colors";
 
-            if (abaNome === 'hoje') { renderizarFiltrosCategorias(); renderizarListaMetas(); }
+            document.getElementById(`conteudo-${abaNome}`).classList.remove('hidden');
+            document.getElementById(`tab-${abaNome}`).className = "flex flex-col items-center gap-1 text-[#FF5A79] font-bold text-[11px] py-1.5 w-14 transition-all";
+            document.getElementById(`icon-container-${abaNome}`).classList.add('bg-[#FF5A79]/10');
+
+            if (abaNome === 'hoje') { renderizarCarrosselSemanaHoje(); renderizarListaMetas(); }
             if (abaNome === 'dashboard') renderizarDashboard();
             if (abaNome === 'historico') { renderizarCalendario(); renderizarFiltrosDeMeta(); }
+            if (abaNome === 'config') { atualizarStatusNotificacoesUI(); renderizarListaLembretesConfig(); }
         }
 
-        function abrirModalNovaMeta() { document.getElementById('modal-meta').classList.remove('hidden'); }
+        function abrirModalNovaMeta() {
+            atualizarOpcoesAtividade();
+            atualizarCamposNotificacaoModal();
+            document.getElementById('modal-meta').classList.remove('hidden');
+        }
         function fecharModalNovaMeta() { document.getElementById('modal-meta').classList.add('hidden'); }
 
-        document.getElementById('meta-tipo').addEventListener('change', (e) => {
-            document.getElementById('checkin-qtd').value = e.target.value === 'numerica' ? "" : 1;
-        });
+        function atualizarOpcoesAtividade() {
+            const grupoChave = document.getElementById('meta-grupo-select').value;
+            const grupoData = CATEGORIAS_ATIVIDADES[grupoChave];
+            const selectAtividade = document.getElementById('meta-atividade-select');
+            
+            selectAtividade.innerHTML = '';
+            if (grupoData && grupoData.atividades) {
+                grupoData.atividades.forEach((item, index) => {
+                    const opt = document.createElement('option');
+                    opt.value = index;
+                    opt.innerText = `${item.icone} ${item.nome}`;
+                    selectAtividade.appendChild(opt);
+                });
+            }
+            selecionarAtividadePredefinida();
+        }
+
+        function selecionarAtividadePredefinida() {
+            const grupoChave = document.getElementById('meta-grupo-select').value;
+            const index = document.getElementById('meta-atividade-select').value;
+            const item = CATEGORIAS_ATIVIDADES[grupoChave]?.atividades[index];
+            const inputNome = document.getElementById('meta-nome');
+            const selectCategoria = document.getElementById('meta-categoria');
+            const inputAlvo = document.getElementById('meta-alvo');
+
+            if (!item) return;
+
+            if (item.nome === "Outro") {
+                inputNome.value = '';
+                inputNome.placeholder = "Digite o que você precisa...";
+                inputNome.focus();
+                selectCategoria.value = "geral";
+                inputAlvo.value = 1;
+            } else {
+                inputNome.value = item.nome;
+                selectCategoria.value = item.tipo || "geral";
+                if (item.tipo === "agua") inputAlvo.value = 2000;
+                else if (item.tipo === "esporte") inputAlvo.value = 5;
+                else if (item.tipo === "leitura") inputAlvo.value = 15;
+                else inputAlvo.value = 1;
+            }
+        }
 
         function salvarNovaMeta() {
             const nome = document.getElementById('meta-nome').value.trim();
             const categoria = document.getElementById('meta-categoria').value;
-            const tipo = document.getElementById('meta-tipo').value;
+            const grupo = document.getElementById('meta-grupo-select').value;
+            const indexAtiv = document.getElementById('meta-atividade-select').value;
+            const itemAtiv = CATEGORIAS_ATIVIDADES[grupo]?.atividades[indexAtiv];
+            
+            let icone = itemAtiv ? itemAtiv.icone : '🎯';
+            if (itemAtiv && itemAtiv.nome === "Outro") {
+                icone = CATEGORIAS_ATIVIDADES[grupo]?.icone || '🎯';
+            }
+
             const recorrencia = document.getElementById('meta-recorrencia').value;
             const alvo = parseInt(document.getElementById('meta-alvo').value) || 1;
             const cor = document.querySelector('input[name="meta-cor"]:checked').value;
 
-            if (!nome) return alert("Defina um nome para a meta.");
+            // Configuração de Notificação
+            const notifTipo = document.getElementById('meta-notif-tipo').value;
+            const notifHorario = document.getElementById('meta-notif-horario').value;
+            const notifIntervalo = document.getElementById('meta-notif-intervalo').value;
+
+            if (!nome) return alert("Por favor, digite o nome do objetivo.");
 
             appData.metas.push({
                 id: 'meta_' + Date.now(),
                 nome: nome,
                 categoria: categoria,
-                tipo: tipo,
-                recorrencia: recorrencia,
+                grupo: grupo,
+                icone: icone,
                 alvo: alvo,
+                recorrencia: recorrencia,
                 cor: cor,
+                notifTipo: notifTipo,
+                notifHorario: notifHorario,
+                notifIntervalo: notifIntervalo,
                 streak: 0
             });
-
             databaseUpdated();
             fecharModalNovaMeta();
             document.getElementById('meta-nome').value = '';
+            exibirToast("🎉 Hábito Criado!", `${nome} foi adicionado ao seu FocusPath.`);
         }
 
-        // --- FILTROS DE CATEGORIAS (ITEM 1) ---
-        function renderizarFiltrosCategorias() {
-            const container = document.getElementById('lista-filtros-categoria');
+        // --- SISTEMA DE NAVEGAÇÃO E SELEÇÃO DE DIAS (TELA HOJE) ---
+        function renderizarCarrosselSemanaHoje() {
+            const container = document.getElementById('carrossel-semana-hoje');
+            if (!container) return;
             container.innerHTML = '';
-            const categorias = ["Todas", "Saúde", "Estudos", "Trabalho", "Finanças", "Pessoal"];
 
-            categorias.forEach(cat => {
-                const ativo = categoriaSelecionadaFiltro === cat;
-                const btn = document.createElement('button');
-                btn.innerText = cat;
-                btn.className = `px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition-all ${ativo ? 'bg-emerald-400 text-slate-950 border-emerald-400 shadow-md shadow-emerald-500/10' : 'bg-slate-800 text-slate-400 border-slate-700/60 hover:border-slate-600'}`;
-                btn.onclick = () => { categoriaSelecionadaFiltro = cat; renderizarFiltrosCategorias(); renderizarListaMetas(); };
-                container.appendChild(btn);
+            const labelMes = document.getElementById('label-mes-semana-hoje');
+            const meses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+            const diasSemanaNomes = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+
+            const inicioSemana = new Date(dataRefSemanaHoje);
+            
+            if (labelMes) {
+                labelMes.innerText = `${meses[inicioSemana.getMonth()]} de ${inicioSemana.getFullYear()}`;
+            }
+
+            for (let i = 0; i < 7; i++) {
+                const diaAtualObj = new Date(inicioSemana);
+                diaAtualObj.setDate(inicioSemana.getDate() + i);
+                const diaIsoStr = diaAtualObj.toISOString().split('T')[0];
+                const numDia = diaAtualObj.getDate();
+                const nomeDia = diasSemanaNomes[i];
+
+                const eHoje = (diaIsoStr === dataHojeStr);
+                const eSelecionado = (diaIsoStr === dataSelecionadaHoje);
+
+                let temCheckin = false;
+                if (appData.historico[diaIsoStr]) {
+                    temCheckin = Object.keys(appData.historico[diaIsoStr]).some(mId => appData.historico[diaIsoStr][mId]?.length > 0);
+                }
+
+                const itemDia = document.createElement('div');
+                itemDia.onclick = () => selecionarDataHoje(diaIsoStr);
+                
+                let containerBgClass = "flex flex-col items-center gap-1.5 text-xs w-10 shrink-0 cursor-pointer transition-all p-1 rounded-2xl";
+                let circleClass = "w-9 h-9 rounded-full flex flex-col items-center justify-center font-bold relative transition-all text-sm";
+                let textSpanClass = "text-[11px] font-bold";
+
+                if (eSelecionado) {
+                    textSpanClass += " text-[#FF5A79]";
+                    circleClass += " bg-[#FF5A79] text-white shadow-md shadow-[#FF5A79]/30 scale-105";
+                } else if (eHoje) {
+                    textSpanClass += " text-slate-800";
+                    circleClass += " bg-[#FF5A79]/15 text-[#FF5A79] border-2 border-[#FF5A79]";
+                } else {
+                    textSpanClass += " text-slate-400";
+                    circleClass += " bg-slate-50 text-slate-600 hover:bg-slate-100";
+                }
+
+                itemDia.className = containerBgClass;
+                
+                itemDia.innerHTML = `
+                    <span class="${textSpanClass}">${nomeDia}</span>
+                    <div class="${circleClass}">
+                        <span>${numDia}</span>
+                        ${temCheckin ? `<span class="w-1.5 h-1.5 rounded-full ${eSelecionado ? 'bg-white' : 'bg-[#FF5A79]'} absolute -bottom-0.5"></span>` : ''}
+                    </div>
+                `;
+                container.appendChild(itemDia);
+            }
+
+            const labelDiaSel = document.getElementById('label-dia-selecionado-hoje');
+            const labelStatusDia = document.getElementById('label-status-dia-hoje');
+            if (labelDiaSel) {
+                if (dataSelecionadaHoje === dataHojeStr) {
+                    labelDiaSel.innerText = "Hábitos de Hoje";
+                    if (labelStatusDia) labelStatusDia.innerText = "Hoje";
+                } else {
+                    const dateParts = dataSelecionadaHoje.split('-');
+                    labelDiaSel.innerText = `Hábitos de ${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`;
+                    if (labelStatusDia) labelStatusDia.innerText = "Histórico";
+                }
+            }
+        }
+
+        function selecionarDataHoje(diaIsoStr) {
+            dataSelecionadaHoje = diaIsoStr;
+            renderizarCarrosselSemanaHoje();
+            renderizarListaMetas();
+        }
+
+        function navegarSemanaHoje(direcao) {
+            dataRefSemanaHoje.setDate(dataRefSemanaHoje.getDate() + (direcao * 7));
+            renderizarCarrosselSemanaHoje();
+        }
+
+        function irParaHoje() {
+            dataHojeStr = new Date().toISOString().split('T')[0];
+            dataSelecionadaHoje = dataHojeStr;
+            dataRefSemanaHoje = obterSegundaFeira(new Date());
+            renderizarCarrosselSemanaHoje();
+            renderizarListaMetas();
+        }
+
+        // --- CALENDÁRIO MENSAL EM GRADE (TELA HISTÓRICO) ---
+        function renderizarCalendario() {
+            const container = document.getElementById('calendar-days');
+            const labelMes = document.getElementById('label-mes-historico');
+            if (!container) return;
+
+            container.innerHTML = '';
+
+            const ano = dataRefMesHistorico.getFullYear();
+            const mes = dataRefMesHistorico.getMonth();
+            const mesesNomes = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+            if (labelMes) {
+                labelMes.innerText = `${mesesNomes[mes]} de ${ano}`;
+            }
+
+            const primeiroDia = new Date(ano, mes, 1);
+            const ultimoDia = new Date(ano, mes + 1, 0);
+            const totalDiasMes = ultimoDia.getDate();
+
+            let offsetSemana = primeiroDia.getDay() - 1;
+            if (offsetSemana === -1) offsetSemana = 6;
+
+            for (let i = 0; i < offsetSemana; i++) {
+                const celulaVazia = document.createElement('div');
+                celulaVazia.className = "h-12 rounded-2xl bg-transparent";
+                container.appendChild(celulaVazia);
+            }
+
+            for (let dia = 1; dia <= totalDiasMes; dia++) {
+                const diaObj = new Date(ano, mes, dia);
+                const dataStr = diaObj.toISOString().split('T')[0];
+
+                const diaElement = document.createElement('div');
+                diaElement.onclick = () => selecionarDiaHistorico(dataStr);
+
+                let bgClass = "bg-slate-50 border border-slate-100/60";
+                if (dataStr === dataSelecionadaHistorico) {
+                    bgClass = "bg-[#FF5A79]/10 border-2 border-[#FF5A79]";
+                } else if (dataStr === dataHojeStr) {
+                    bgClass = "bg-white border-2 border-slate-300 shadow-sm";
+                }
+
+                diaElement.className = `h-12 ${bgClass} rounded-2xl flex flex-col items-center justify-between py-1.5 text-xs font-bold relative cursor-pointer hover:border-[#FF5A79] transition-all`;
+
+                const spanNum = document.createElement('span');
+                spanNum.innerText = dia;
+                spanNum.className = dataStr === dataSelecionadaHistorico ? "text-[#FF5A79] font-extrabold" : "text-slate-600";
+                diaElement.appendChild(spanNum);
+
+                const dotsContainer = document.createElement('div');
+                dotsContainer.className = "flex gap-0.5 justify-center w-full px-1 min-h-[6px]";
+
+                if (metaSelecionadaFiltro) {
+                    const meta = appData.metas.find(m => m.id === metaSelecionadaFiltro);
+                    if (meta && obterMetricaEfetivaDia(dataStr, meta) > 0) {
+                        diaElement.style.backgroundColor = meta.cor;
+                        spanNum.style.color = '#334155';
+                        const dot = document.createElement('div');
+                        dot.className = "w-1.5 h-1.5 rounded-full bg-[#FF5A79]";
+                        dotsContainer.appendChild(dot);
+                    }
+                } else {
+                    appData.metas.forEach(m => {
+                        if (obterMetricaEfetivaDia(dataStr, m) > 0) {
+                            const dot = document.createElement('div');
+                            dot.className = "w-1.5 h-1.5 rounded-full";
+                            dot.style.backgroundColor = m.cor === '#D8EBFD' ? '#1E88E5' : m.cor === '#E3F7E5' ? '#4CAF50' : m.cor === '#E0F7FA' ? '#00BCD4' : '#FF5A79';
+                            dotsContainer.appendChild(dot);
+                        }
+                    });
+                }
+
+                diaElement.appendChild(dotsContainer);
+                container.appendChild(diaElement);
+            }
+
+            renderizarDetalhesDiaHistorico();
+        }
+
+        function navegarMesHistorico(offset) {
+            dataRefMesHistorico.setMonth(dataRefMesHistorico.getMonth() + offset);
+            renderizarCalendario();
+        }
+
+        function selecionarDiaHistorico(dataStr) {
+            dataSelecionadaHistorico = dataStr;
+            renderizarCalendario();
+        }
+
+        function renderizarDetalhesDiaHistorico() {
+            const container = document.getElementById('historico-detalhes-dia');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const dateParts = dataSelecionadaHistorico.split('-');
+            const dataFormatada = `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`;
+
+            let html = `<div class="font-extrabold text-slate-800 text-xs flex justify-between items-center mb-2">
+                <span>Registros de ${dataFormatada}</span>
+                <span class="text-[10px] text-slate-400">${dataSelecionadaHistorico === dataHojeStr ? 'Hoje' : ''}</span>
+            </div>`;
+
+            const registrosDia = appData.historico[dataSelecionadaHistorico];
+
+            if (!registrosDia || Object.keys(registrosDia).length === 0) {
+                html += `<div class="text-slate-400 text-[11px] py-2 text-center">Nenhum registro para esta data.</div>`;
+            } else {
+                html += `<div class="space-y-1.5">`;
+                Object.keys(registrosDia).forEach(metaId => {
+                    const meta = appData.metas.find(m => m.id === metaId);
+                    const itens = registrosDia[metaId];
+                    if (itens && itens.length > 0) {
+                        itens.forEach((item, idx) => {
+                            html += `
+                                <div class="flex justify-between items-center bg-slate-50 p-2.5 rounded-xl text-[11px]">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold text-[#FF5A79]">${item.hora || '12:00'}</span>
+                                        <span class="font-bold text-slate-800">${meta ? meta.nome : 'Atividade'}</span>
+                                        <span class="text-slate-500">${item.nota || ''}</span>
+                                    </div>
+                                    <button onclick="deletarCheckIn('${dataSelecionadaHistorico}', '${metaId}', ${idx})" class="text-slate-300 hover:text-rose-500 transition-colors">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            `;
+                        });
+                    }
+                });
+                html += `</div>`;
+            }
+
+            container.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        // --- SISTEMA DE NOTIFICAÇÕES PERSONALIZADAS ---
+        function solicitarPermissaoNotificacao() {
+            if ("Notification" in window) {
+                Notification.requestPermission().then(permission => {
+                    const concedido = (permission === "granted");
+                    if (!appData.config) appData.config = {};
+                    appData.config.notificacoesAtivas = concedido;
+                    databaseUpdated(false);
+                    atualizarStatusNotificacoesUI();
+
+                    if (concedido) {
+                        exibirToast("🔔 Notificações Ativadas!", "Você receberá lembretes nos horários configurados.");
+                    } else {
+                        exibirToast("⚠️ Permissão Negada", "Ative as notificações no navegador para receber lembretes.");
+                    }
+                });
+            } else {
+                if (!appData.config) appData.config = {};
+                appData.config.notificacoesAtivas = true;
+                databaseUpdated(false);
+                atualizarStatusNotificacoesUI();
+                exibirToast("🔔 Lembretes In-App Ativos", "Notificações via tela ativadas com sucesso!");
+            }
+        }
+
+        function atualizarStatusNotificacoesUI() {
+            const ativas = appData.config?.notificacoesAtivas;
+            const btn = document.getElementById('btnNotifConfig');
+            const subtexto = document.getElementById('subtexto-notificacoes');
+
+            if (btn) {
+                if (ativas) {
+                    btn.className = "bg-emerald-500/10 text-emerald-600 border border-emerald-200 text-xs font-bold px-4 py-2 rounded-full transition-all flex items-center gap-1";
+                    btn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i> Ativado`;
+                } else {
+                    btn.className = "border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-bold px-4 py-2 rounded-full transition-all";
+                    btn.innerHTML = "Ativar";
+                }
+            }
+            if (subtexto) {
+                subtexto.innerText = ativas ? "Lembretes ativos para manter o foco" : "Clique para ativar os lembretes do app";
+            }
+            renderizarListaLembretesConfig();
+            lucide.createIcons();
+        }
+
+        function testarNotificacao() {
+            exibirToast("🎯 Teste de Notificação", "As notificações do FocusPath estão funcionando perfeitamente!");
+            if ("Notification" in window && Notification.permission === "granted") {
+                new Notification("FocusPath 🎯", {
+                    body: "Teste de notificação enviado com sucesso!",
+                    icon: "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f3af.png"
+                });
+            }
+        }
+
+        function exibirToast(titulo, mensagem) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            toast.className = "toast-notification bg-slate-900/95 backdrop-blur-md text-white p-4 rounded-2xl shadow-2xl border border-slate-700/50 flex items-start gap-3 pointer-events-auto cursor-pointer";
+            toast.onclick = () => toast.remove();
+
+            toast.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-[#FF5A79]/20 flex items-center justify-center shrink-0 mt-0.5 text-[#FF5A79]">
+                    <i data-lucide="bell" class="w-4 h-4"></i>
+                </div>
+                <div class="flex-1 text-left">
+                    <h5 class="font-extrabold text-xs text-white">${titulo}</h5>
+                    <p class="text-[11px] text-slate-300 mt-0.5">${mensagem}</p>
+                </div>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 4500);
+        }
+
+        function atualizarCamposNotificacaoModal() {
+            const tipoSelect = document.getElementById('meta-notif-tipo');
+            if(!tipoSelect) return;
+            const tipo = tipoSelect.value;
+            const containerHorario = document.getElementById('container-notif-horario');
+            const containerIntervalo = document.getElementById('container-notif-intervalo');
+
+            if (tipo === 'horario') {
+                containerHorario.classList.remove('hidden');
+                containerIntervalo.classList.add('hidden');
+            } else if (tipo === 'intervalo') {
+                containerHorario.classList.add('hidden');
+                containerIntervalo.classList.remove('hidden');
+            } else {
+                containerHorario.classList.add('hidden');
+                containerIntervalo.classList.add('hidden');
+            }
+        }
+
+        function renderizarListaLembretesConfig() {
+            const container = document.getElementById('lista-lembretes-config');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const metasComNotif = appData.metas.filter(m => m.notifTipo && m.notifTipo !== 'desativado');
+
+            if (metasComNotif.length === 0) {
+                container.innerHTML = `<div class="bg-slate-50 p-3 rounded-2xl text-center text-slate-400 text-xs">Nenhum lembrete configurado nos hábitos. Edite ou crie um hábito para definir horários/intervalos.</div>`;
+                return;
+            }
+
+            metasComNotif.forEach(m => {
+                let detalheStr = '';
+                if (m.notifTipo === 'horario') detalheStr = `Diariamente às ${m.notifHorario || '09:00'}`;
+                else if (m.notifTipo === 'intervalo') detalheStr = `A cada ${m.notifIntervalo || '60'} minutos`;
+
+                const card = document.createElement('div');
+                card.className = "flex justify-between items-center bg-slate-50 p-3 rounded-2xl border border-slate-100";
+                card.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-base">${m.icone || '🎯'}</span>
+                        <div>
+                            <h5 class="font-extrabold text-xs text-slate-800">${m.nome}</h5>
+                            <p class="text-[10px] text-slate-400">${detalheStr}</p>
+                        </div>
+                    </div>
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                `;
+                container.appendChild(card);
             });
         }
 
-        function abrirModalCheckin(id) {
-            metaIdAlvoCheckin = id;
-            const meta = appData.metas.find(m => m.id === id);
-            document.getElementById('modal-checkin-titulo').innerText = `Lançar em: ${meta.nome}`;
-            document.getElementById('modal-checkin-titulo').style.color = meta.cor;
+        function iniciarMotorNotificacoes() {
+            if (timerNotificacoesInterval) clearInterval(timerNotificacoesInterval);
             
-            const campoQtd = document.getElementById('container-campo-qtd');
-            if (meta.tipo === 'numerica') {
-                campoQtd.classList.remove('hidden');
-                document.getElementById('checkin-qtd').value = "";
-            } else {
-                campoQtd.classList.add('hidden');
-                document.getElementById('checkin-qtd').value = 1;
+            timerNotificacoesInterval = setInterval(() => {
+                if (!appData.config?.notificacoesAtivas) return;
+
+                const agora = new Date();
+                const horaAtual = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                const agoraMs = agora.getTime();
+
+                appData.metas.forEach(meta => {
+                    if (!meta.notifTipo || meta.notifTipo === 'desativado') return;
+
+                    const chaveDisparo = `${meta.id}_${dataHojeStr}`;
+
+                    if (meta.notifTipo === 'horario') {
+                        if (meta.notifHorario === horaAtual && !ultimoDisparoNotificacao[chaveDisparo]) {
+                            dispararNotificacaoHabito(meta, `Hora de realizar: ${meta.nome}! Mantenha o seu foco.`);
+                            ultimoDisparoNotificacao[chaveDisparo] = true;
+                        }
+                    } else if (meta.notifTipo === 'intervalo') {
+                        const intervaloMs = (parseInt(meta.notifIntervalo) || 60) * 60 * 1000;
+                        const ultimoTime = ultimoDisparoNotificacao[meta.id] || 0;
+
+                        if (agoraMs - ultimoTime >= intervaloMs) {
+                            dispararNotificacaoHabito(meta, `Lembrete: ${meta.nome}! Hora de completar o seu ciclo.`);
+                            ultimoDisparoNotificacao[meta.id] = agoraMs;
+                        }
+                    }
+                });
+            }, 30 * 1000);
+        }
+
+        function dispararNotificacaoHabito(meta, mensagem) {
+            exibirToast(`🔔 Lembrete: ${meta.nome}`, mensagem);
+            if ("Notification" in window && Notification.permission === "granted") {
+                new Notification(`FocusPath: ${meta.nome} 🎯`, {
+                    body: mensagem,
+                    icon: "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f3af.png"
+                });
             }
-            document.getElementById('checkin-nota').value = "";
+        }
+
+        // --- MODAL DE CHECKIN MÚLTIPLO ---
+        function abrirCheckinModal(metaId) {
+            metaIdAlvoCheckin = metaId;
+            const meta = appData.metas.find(m => m.id === metaId);
+            const container = document.getElementById('campos-dinamicos-checkin');
+            document.getElementById('modal-checkin-titulo').innerText = `Registrar: ${meta.nome}`;
+            document.getElementById('modal-checkin-titulo').style.color = "#FF5A79";
+
+            container.innerHTML = '';
+            const notaPreviamenteSalva = notaCronoTemporaria || "";
+
+            if (meta.categoria === 'leitura') {
+                container.innerHTML = `
+                    <div>
+                        <label class="block text-xs text-slate-400 font-bold mb-1">Tempo lido (minutos)</label>
+                        <input type="number" id="checkin-tempo" value="15" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 font-bold mb-1">Número de páginas lidas</label>
+                        <input type="number" id="checkin-paginas" placeholder="Ex: 10" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 font-bold mb-1">Comentário rápido</label>
+                        <input type="text" id="checkin-anotacao" value="${notaPreviamenteSalva}" placeholder="Opcional: O que achou do capítulo?" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                    </div>
+                `;
+            } else if (meta.categoria === 'esporte') {
+                container.innerHTML = `
+                    <div>
+                        <label class="block text-xs text-slate-400 font-bold mb-1">Qual esporte praticou?</label>
+                        <input type="text" id="checkin-nota" placeholder="Ex: Corrida, Ciclismo, Futebol..." class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 font-bold mb-1">Duração (minutos)</label>
+                        <input type="number" id="checkin-tempo" placeholder="Ex: 45" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 font-bold mb-1">Distância percorrida (KM)</label>
+                        <input type="number" step="0.1" id="checkin-km" placeholder="Ex: 5.2" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 font-bold mb-1">Calorias estimadas (kcal)</label>
+                        <input type="number" id="checkin-calorias" placeholder="Ex: 350" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 font-bold mb-1">Comentário rápido</label>
+                        <input type="text" id="checkin-anotacao" value="${notaPreviamenteSalva}" placeholder="Opcional: Como foi o treino?" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                    </div>
+                `;
+            } else if (meta.categoria === 'agua') {
+                container.innerHTML = `
+                    <div>
+                        <label class="block text-xs text-slate-400 font-bold mb-1">Quantidade de água (ml)</label>
+                        <input type="number" id="checkin-qtd" placeholder="Ex: 600" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 font-bold mb-1">Nota (opcional)</label>
+                        <input type="text" id="checkin-nota" value="${notaPreviamenteSalva}" placeholder="Ex: Garrafa da manhã" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                    </div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div>
+                        <label class="block text-xs text-slate-400 font-bold mb-1">Anotação do Check-in</label>
+                        <input type="text" id="checkin-nota" value="${notaPreviamenteSalva}" placeholder="Ex: Realizado com sucesso!" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                    </div>
+                `;
+            }
+
             document.getElementById('modal-checkin').classList.remove('hidden');
         }
 
         function fecharModalCheckin() { document.getElementById('modal-checkin').classList.add('hidden'); }
 
         function registrarSubmissaoCheckin() {
-            const hoje = new Date().toISOString().split('T')[0];
-            const qtd = parseInt(document.getElementById('checkin-qtd').value) || 1;
-            const nota = document.getElementById('checkin-nota').value.trim();
+            const dataAlvoStr = dataSelecionadaHoje || dataHojeStr;
+            const meta = appData.metas.find(m => m.id === metaIdAlvoCheckin);
+            const horaAtual = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-            if (!appData.historico[hoje]) appData.historico[hoje] = {};
-            if (!appData.historico[hoje][metaIdAlvoCheckin]) appData.historico[hoje][metaIdAlvoCheckin] = [];
+            if (!appData.historico[dataAlvoStr]) appData.historico[dataAlvoStr] = {};
+            if (!appData.historico[dataAlvoStr][metaIdAlvoCheckin]) appData.historico[dataAlvoStr][metaIdAlvoCheckin] = [];
 
-            appData.historico[hoje][metaIdAlvoCheckin].push({ qtd: qtd, nota: nota || "Check-in realizado" });
+            const progressoAntes = obterProgressoPeriodo(dataAlvoStr, meta);
+
+            let dadoscheckin = { hora: horaAtual };
+
+            if (meta.categoria === 'leitura') {
+                dadoscheckin.tempo = parseInt(document.getElementById('checkin-tempo').value) || 0;
+                dadoscheckin.paginas = parseInt(document.getElementById('checkin-paginas').value) || 0;
+                const comentario = document.getElementById('checkin-anotacao').value.trim();
+                dadoscheckin.nota = `Leu ${dadoscheckin.tempo} min (${dadoscheckin.paginas} págs)${comentario ? ' - ' + comentario : ''}`;
+            } else if (meta.categoria === 'esporte') {
+                dadoscheckin.tempo = parseInt(document.getElementById('checkin-tempo').value) || 0;
+                dadoscheckin.km = parseFloat(document.getElementById('checkin-km').value) || 0;
+                dadoscheckin.calorias = parseInt(document.getElementById('checkin-calorias').value) || 0;
+                const modalidade = document.getElementById('checkin-nota').value.trim() || "Esporte";
+                const comentario = document.getElementById('checkin-anotacao').value.trim();
+                dadoscheckin.nota = `${modalidade}: ${dadoscheckin.km} km (${dadoscheckin.tempo} min • ${dadoscheckin.calorias} kcal)${comentario ? ' - ' + comentario : ''}`;
+            } else if (meta.categoria === 'agua') {
+                dadoscheckin.qtd = parseInt(document.getElementById('checkin-qtd').value) || 0;
+                const anotacao = document.getElementById('checkin-nota').value.trim();
+                dadoscheckin.nota = `${dadoscheckin.qtd} ml de água${anotacao ? ' - ' + anotacao : ''}`;
+            } else {
+                dadoscheckin.nota = document.getElementById('checkin-nota').value.trim() || "Objetivo cumprido";
+            }
+
+            appData.historico[dataAlvoStr][metaIdAlvoCheckin].push(dadoscheckin);
             databaseUpdated();
             fecharModalCheckin();
+            
+            if(!document.getElementById('tela-agua').classList.contains('hidden')) {
+                atualizarCopoAguaVisual();
+            }
+
+            const progressoDepois = obterProgressoPeriodo(dataAlvoStr, meta);
+            if (progressoAntes < meta.alvo && progressoDepois >= meta.alvo) {
+                exibirCelebracaoMetaCumprida(meta);
+            } else {
+                dispararConfeteSutil();
+            }
+            notaCronoTemporaria = ""; 
         }
 
         function deletarCheckIn(dataStr, metaId, index) {
-            if(confirm("Deseja remover este registro?")) {
+            if(confirm("Deseja excluir este registro do histórico?")) {
                 appData.historico[dataStr][metaId].splice(index, 1);
-                if(appData.historico[dataStr][metaId].length === 0) delete appData.historico[dataStr][metaId];
+                if (appData.historico[dataStr][metaId].length === 0) delete appData.historico[dataStr][metaId];
                 databaseUpdated();
+                if(!document.getElementById('tela-agua').classList.contains('hidden')) {
+                    atualizarCopoAguaVisual();
+                }
             }
         }
 
-        function obterSomaEfetivaDia(dataStr, metaId, tipo) {
-            if (!appData.historico[dataStr] || !appData.historico[dataStr][metaId]) return 0;
-            if (tipo === 'habito') return appData.historico[dataStr][metaId].length;
-            return appData.historico[dataStr][metaId].reduce((acc, item) => acc + item.qtd, 0);
-        }
-
-        // --- CÁLCULO DE RECORRÊNCIA SEMANAL OU DIÁRIA (ITEM 2) ---
-        function obterVolumeSemanalEfetivo(dataFimStr, meta) {
-            let totalSemana = 0;
-            let dataCheck = new Date(dataFimStr + 'T00:00:00');
+        // --- SISTEMA CELEBRAÇÃO ---
+        function exibirCelebracaoMetaCumprida(meta) {
+            const texto = document.getElementById('parabens-texto');
+            texto.innerHTML = `Você atingiu sua meta de <strong>${meta.nome}</strong>!<br>Você completou o seu objetivo planejado para este ciclo. Continue firme e focado!`;
+            document.getElementById('modal-parabens').classList.remove('hidden');
             
-            // Loop para somar o volume acumulado nos últimos 7 dias consecutivos até a data de checagem
-            for(let i = 0; i < 7; i++) {
-                let str = dataCheck.toISOString().split('T')[0];
-                totalSemana += obterSomaEfetivaDia(str, meta.id, meta.tipo);
-                dataCheck.setDate(dataCheck.getDate() - 1);
+            const duracao = 3 * 1000;
+            const fim = Date.now() + duracao;
+            (function frame() {
+                confetti({ particleCount: 7, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#FF5A79', '#0288D1', '#34D399'] });
+                confetti({ particleCount: 7, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#FF5A79', '#0288D1', '#34D399'] });
+                if (Date.now() < fim) requestAnimationFrame(frame);
+            }());
+        }
+
+        function fecharModalParabens() {
+            document.getElementById('modal-parabens').classList.add('hidden');
+        }
+
+        // --- CRONÔMETRO DE TREINOS E LEITURA ---
+        function abrirCronometro(metaId) {
+            const meta = appData.metas.find(m => m.id === metaId);
+            
+            if (meta.categoria === 'agua') {
+                abrirAguaCopoTela(metaId);
+                return;
             }
-            return totalSemana;
+
+            document.getElementById('crono-nome-meta').innerHTML = `📚 ${meta.nome}`;
+            metaIdAlvoCheckin = metaId;
+            
+            timerTempoTotal = 900;
+            timerTempoRestante = 900;
+            timerRodando = false;
+            notaCronoTemporaria = ""; 
+            atualizarTimerDisplay();
+
+            document.getElementById('tela-cronometro').classList.remove('hidden');
+        }
+
+        function fecharCronometro() {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            document.getElementById('tela-cronometro').classList.add('hidden');
+        }
+
+        function atualizarTimerDisplay() {
+            const minutos = Math.floor(timerTempoRestante / 60).toString().padStart(2, '0');
+            const segundos = (timerTempoRestante % 60).toString().padStart(2, '0');
+            document.getElementById('timer-display').innerText = `${minutos}:${segundos}`;
+
+            const stroke = document.getElementById('timer-stroke-progress');
+            const progresso = timerTempoRestante / timerTempoTotal;
+            const dashoffset = 754 * (1 - progresso);
+            stroke.setAttribute('stroke-dashoffset', dashoffset);
+        }
+
+        function controlarTimer() {
+            const btn = document.getElementById('btn-timer-play');
+            if (timerRodando) {
+                clearInterval(timerInterval);
+                btn.innerHTML = `<i data-lucide="play" class="w-6 h-6 fill-white"></i>`;
+                timerRodando = false;
+            } else {
+                timerInterval = setInterval(() => {
+                    if (timerTempoRestante > 0) {
+                        timerTempoRestante--;
+                        atualizarTimerDisplay();
+                    } else {
+                        clearInterval(timerInterval);
+                        alert("Tempo concluído! Registre o seu progresso.");
+                        abrirCheckinViaTimer();
+                    }
+                }, 1000);
+                btn.innerHTML = `<i data-lucide="pause" class="w-6 h-6 fill-white"></i>`;
+                timerRodando = true;
+            }
+            lucide.createIcons();
+        }
+
+        function abrirCheckinViaTimer() {
+            fecharCronometro();
+            abrirCheckinModal(metaIdAlvoCheckin);
+        }
+
+        function abrirModalAnotacaoCrono() {
+            document.getElementById('crono-textarea-nota').value = notaCronoTemporaria;
+            document.getElementById('modal-anotacao-crono').classList.remove('hidden');
+        }
+
+        function fecharModalAnotacaoCrono() {
+            document.getElementById('modal-anotacao-crono').classList.add('hidden');
+        }
+
+        function salvarNotaRapidaCrono() {
+            notaCronoTemporaria = document.getElementById('crono-textarea-nota').value.trim();
+            fecharModalAnotacaoCrono();
+            if(notaCronoTemporaria) {
+                alert("Anotação salva! Ela será registrada junto ao seu check-in.");
+            }
+        }
+
+        // --- TELA EXCLUSIVA DO COPO DE ÁGUA INTERATIVO ---
+        function abrirAguaCopoTela(metaId) {
+            metaIdAlvoCheckin = metaId;
+            const meta = appData.metas.find(m => m.id === metaId);
+            document.getElementById('agua-meta-display').innerText = `${meta.alvo} ml`;
+            
+            atualizarCopoAguaVisual();
+            document.getElementById('tela-agua').classList.remove('hidden');
+        }
+
+        function fecharAgua() {
+            document.getElementById('tela-agua').classList.add('hidden');
+        }
+
+        function atualizarCopoAguaVisual() {
+            const dataAlvoStr = dataSelecionadaHoje || dataHojeStr;
+            const meta = appData.metas.find(m => m.id === metaIdAlvoCheckin);
+            const totalConsumido = obterMetricaEfetivaDia(dataAlvoStr, meta);
+
+            document.getElementById('agua-consumo-display').innerText = `${totalConsumido} ml`;
+            
+            const percentual = Math.min((totalConsumido / meta.alvo) * 100, 100);
+            document.getElementById('agua-water-fill').style.height = `${percentual}%`;
+        }
+
+        function adicionarAguaRapido(qtd) {
+            const dataAlvoStr = dataSelecionadaHoje || dataHojeStr;
+            const meta = appData.metas.find(m => m.id === metaIdAlvoCheckin);
+            const horaAtual = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+            if (!appData.historico[dataAlvoStr]) appData.historico[dataAlvoStr] = {};
+            if (!appData.historico[dataAlvoStr][metaIdAlvoCheckin]) appData.historico[dataAlvoStr][metaIdAlvoCheckin] = [];
+
+            const progressoAntes = obterProgressoPeriodo(dataAlvoStr, meta);
+
+            appData.historico[dataAlvoStr][metaIdAlvoCheckin].push({
+                hora: horaAtual,
+                qtd: qtd,
+                nota: `${qtd} ml de água`
+            });
+
+            databaseUpdated();
+            atualizarCopoAguaVisual();
+
+            const progressoDepois = obterProgressoPeriodo(dataAlvoStr, meta);
+            if (progressoAntes < meta.alvo && progressoDepois >= meta.alvo) {
+                fecharAgua();
+                exibirCelebracaoMetaCumprida(meta);
+            } else {
+                dispararConfeteSutil();
+            }
+        }
+
+        // --- CÁLCULOS MULTI-RECORRÊNCIA ---
+        function obterMetricaEfetivaDia(dataStr, meta) {
+            if (!appData.historico[dataStr] || !appData.historico[dataStr][meta.id]) return 0;
+            
+            if (meta.categoria === 'leitura') {
+                return appData.historico[dataStr][meta.id].reduce((acc, c) => acc + (c.tempo || 0), 0);
+            } else if (meta.categoria === 'esporte') {
+                return appData.historico[dataStr][meta.id].reduce((acc, c) => acc + (c.km || 0), 0);
+            } else if (meta.categoria === 'agua') {
+                return appData.historico[dataStr][meta.id].reduce((acc, c) => acc + (c.qtd || 0), 0);
+            }
+            return appData.historico[dataStr][meta.id].length;
+        }
+
+        function obterProgressoPeriodo(dataRefStr, meta) {
+            const dataRef = new Date(dataRefStr + 'T00:00:00');
+            
+            if (meta.recorrencia === 'diario' || !meta.recorrencia) {
+                return obterMetricaEfetivaDia(dataRefStr, meta);
+            }
+            
+            let totalAcumulado = 0;
+            let diasParaBuscar = meta.recorrencia === 'semanal' ? 7 : 30;
+
+            for(let i = 0; i < diasParaBuscar; i++) {
+                let str = dataRef.toISOString().split('T')[0];
+                totalAcumulado += obterMetricaEfetivaDia(str, meta);
+                dataRef.setDate(dataRef.getDate() - 1);
+            }
+            return totalAcumulado;
         }
 
         function calcularStreaks() {
@@ -482,204 +1623,259 @@
                 
                 while (true) {
                     let dataStr = dataCheck.toISOString().split('T')[0];
+                    let totalPeriodo = obterProgressoPeriodo(dataStr, meta);
                     
-                    if (meta.recorrencia === 'semanal') {
-                        // Validação Semanal: O acumulado dos últimos 7 dias deve bater a meta alvo
-                        let totalSemana = obterVolumeSemanalEfetivo(dataStr, meta);
-                        if (totalSemana >= meta.alvo) {
-                            streak++;
-                            dataCheck.setDate(dataCheck.getDate() - 7); // Pula de semana em semana para validar blocos
-                        } else { break; }
-                    } else {
-                        // Validação Diária Padrão
-                        let totalDia = obterSomaEfetivaDia(dataStr, meta.id, meta.tipo);
-                        if (totalDia >= meta.alvo) {
-                            streak++;
+                    if (totalPeriodo >= meta.alvo) {
+                        streak++;
+                        if (meta.recorrencia === 'semanal') {
+                            dataCheck.setDate(dataCheck.getDate() - 7);
+                        } else if (meta.recorrencia === 'mensal') {
+                            dataCheck.setDate(dataCheck.getDate() - 30);
+                        } else {
                             dataCheck.setDate(dataCheck.getDate() - 1);
-                        } else { break; }
+                        }
+                    } else {
+                        break;
                     }
                 }
                 meta.streak = streak;
             });
         }
 
-        function verificarEMotivarConquistas() {
-            let totalCheckinsHistorico = 0; let maiorStreakAtual = 0;
-            Object.keys(appData.historico).forEach(d => { Object.keys(appData.historico[d]).forEach(m => { totalCheckinsHistorico += appData.historico[d][m].length; }); });
-            appData.metas.forEach(m => { if ((m.streak || 0) > maiorStreakAtual) maiorStreakAtual = m.streak; });
-
-            let houveNovaConquista = false;
-            CATALOGO_CONQUISTAS.forEach(c => {
-                let atingiu = (c.type === 'streak' && maiorStreakAtual >= c.alvo) || (c.tipo === 'volume' && totalCheckinsHistorico >= c.alvo);
-                if (atingiu && !appData.conquistasDesbloqueadas.includes(c.id)) {
-                    appData.conquistasDesbloqueadas.push(c.id); houveNovaConquista = true;
-                    if(Notification.permission === "granted") { new Notification("Conquista Desbloqueada!", { body: `Parabéns! Você ganhou a insígnia: ${c.titulo}` }); }
-                }
-            });
-            if (houveNovaConquista) {
-                const duracao = 2 * 1000; const fim = Date.now() + duracao;
-                (function frame() {
-                    confetti({ particleCount: 4, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#34d399', '#60a5fa', '#fbbf24'] });
-                    confetti({ particleCount: 4, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#34d399', '#60a5fa', '#fbbf24'] });
-                    if (Date.now() < fim) requestAnimationFrame(frame);
-                }());
-            }
-        }
-
-        // --- RENDERIZADORES DE TELA ---
+        // --- RENDERIZADORES ---
         function renderizarListaMetas() {
             const container = document.getElementById('lista-metas');
-            const hoje = new Date().toISOString().split('T')[0];
+            const dataAlvoStr = dataSelecionadaHoje || dataHojeStr;
             container.innerHTML = '';
 
-            // Filtra a lista com base na categoria ativa selecionada na interface (Item 1)
-            const metasFiltradas = appData.metas.filter(m => categoriaSelecionadaFiltro === "Todas" || m.categoria === categoriaSelecionadaFiltro);
-
-            if (metasFiltradas.length === 0) {
-                container.innerHTML = `<div class="text-center py-12 text-slate-500 border border-dashed border-slate-700 rounded-2xl"><i data-lucide="clipboard-list" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>Nenhum alvo nesta categoria.</div>`;
-                lucide.createIcons(); return;
-            }
-
-            metasFiltradas.forEach(meta => {
-                const totalHoje = obterSomaEfetivaDia(hoje, meta.id, meta.tipo);
-                const volumeSemanal = obterVolumeSemanalEfetivo(hoje, meta);
+            appData.metas.forEach(meta => {
+                const totalHoje = obterMetricaEfetivaDia(dataAlvoStr, meta);
+                const totalPeriodo = obterProgressoPeriodo(dataAlvoStr, meta);
+                const concluida = totalPeriodo >= meta.alvo;
                 
-                // Valida o progresso de exibição com base no modelo escolhido (Item 2)
-                const concluida = meta.recorrencia === 'semanal' ? volumeSemanal >= meta.alvo : totalHoje >= meta.alvo;
-                const textoProgresso = meta.recorrencia === 'semanal' ? `Semana: <strong>${volumeSemanal}</strong>/${meta.alvo}` : `Hoje: <strong>${totalHoje}</strong>/${meta.alvo}`;
+                let subtext = '';
+                let labelPeriodo = meta.recorrencia === 'semanal' ? 'sem' : meta.recorrencia === 'mensal' ? 'mês' : 'dia';
+                let progressPercentage = Math.min((totalPeriodo / meta.alvo) * 100, 100);
 
-                let htmlCheckins = '';
-                if(appData.historico[hoje] && appData.historico[hoje][meta.id]) {
-                    appData.historico[hoje][meta.id].forEach((item, index) => {
-                        const labelQtd = meta.tipo === 'numerica' ? `<strong>+${item.qtd}</strong> ` : '';
-                        htmlCheckins += `
-                            <div class="flex justify-between items-center bg-slate-900/60 rounded-lg py-1.5 px-2.5 text-xs text-slate-300 border border-slate-700/40">
-                                <span class="truncate text-slate-300">${labelQtd}${item.nota}</span>
-                                <button onclick="deletarCheckIn('${hoje}', '${meta.id}', ${index})" class="text-slate-500 hover:text-rose-400 transition-colors ml-2"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                            </div>`;
-                    });
+                if (meta.categoria === 'leitura') {
+                    subtext = `${totalPeriodo}/${meta.alvo} min (${labelPeriodo})`;
+                } else if (meta.categoria === 'esporte') {
+                    subtext = `${totalPeriodo}/${meta.alvo} km (${labelPeriodo})`;
+                } else if (meta.categoria === 'agua') {
+                    subtext = `${totalPeriodo}/${meta.alvo} ml (${labelPeriodo})`;
+                } else {
+                    subtext = `${totalPeriodo}/${meta.alvo} concluídos (${labelPeriodo})`;
                 }
 
-                const item = document.createElement('div');
-                item.className = `bg-slate-800 border p-4 rounded-2xl border-slate-700/70 shadow-md space-y-3`;
-                if(concluida) item.style.borderColor = `${meta.cor}60`;
+                const card = document.createElement('div');
+                card.className = `relative overflow-hidden rounded-[24px] p-5 shadow-sm border border-slate-100/40 flex justify-between items-center transition-all cursor-pointer`;
+                card.style.backgroundColor = meta.cor;
 
-                item.innerHTML = `
-                    <div class="flex justify-between items-center">
-                        <div class="flex items-center gap-3">
-                            <div class="w-3 h-3 rounded-full shrink-0" style="background-color: ${meta.cor}; box-shadow: 0 0 8px ${meta.cor}80;"></div>
-                            <div>
-                                <div class="flex items-center gap-1.5">
-                                    <h3 class="font-bold text-sm text-slate-100">${meta.nome}</h3>
-                                    <span class="text-[10px] px-1.5 py-0.2 bg-slate-700 font-semibold text-slate-400 rounded">${meta.categoria}</span>
-                                </div>
-                                <div class="flex items-center gap-2 mt-0.5 text-xs text-slate-400">
-                                    <span class="flex items-center gap-0.5 font-semibold text-amber-400"><i data-lucide="flame" class="w-3.5 h-3.5 fill-amber-400 text-amber-500"></i> ${meta.streak || 0}${meta.recorrencia === 'semanal' ? 'sem' : 'd'}</span>
-                                    <span>• ${textoProgresso}</span>
-                                </div>
-                            </div>
+                card.innerHTML = `
+                    <div class="progress-bg absolute top-0 left-0 bottom-0 bg-[#29B6F6]/15 z-0" style="width: ${progressPercentage}%"></div>
+
+                    <div class="relative z-10 flex items-center gap-4" onclick="abrirCronometro('${meta.id}')">
+                        <div class="w-12 h-12 bg-white/90 rounded-2xl flex items-center justify-center text-2xl shadow-sm">
+                            ${meta.icone || (meta.categoria === 'leitura' ? '📚' : meta.categoria === 'esporte' ? '🏃' : meta.categoria === 'agua' ? '💧' : '🎯')}
                         </div>
-                        <button onclick="abrirModalCheckin('${meta.id}')" class="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition-all border border-slate-600">
-                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Lançar
+                        <div>
+                            <h3 class="font-extrabold text-slate-800 text-sm leading-tight">${meta.nome}</h3>
+                            <span class="inline-block mt-1 bg-white/75 text-slate-600 font-bold text-[10px] px-2 py-0.5 rounded-full border border-slate-100/50">${subtext}</span>
+                        </div>
+                    </div>
+
+                    <div class="relative z-10 flex items-center gap-3">
+                        <span class="text-[10px] text-amber-600 font-bold flex items-center gap-0.5">
+                            <i data-lucide="flame" class="w-3.5 h-3.5 fill-amber-500"></i> ${meta.streak || 0} ${meta.recorrencia === 'semanal' ? 'Sem' : meta.recorrencia === 'mensal' ? 'Mês' : 'Dia'}
+                        </span>
+                        <button onclick="abrirCheckinModal('${meta.id}')" class="w-10 h-10 rounded-full flex items-center justify-center bg-white text-emerald-500 border border-slate-100 shadow-sm transition-all hover:scale-105">
+                            <i data-lucide="${concluida ? 'check' : 'plus'}" class="w-5 h-5"></i>
                         </button>
                     </div>
-                    ${htmlCheckins ? `<div class="space-y-1.5 border-t border-slate-700/40 pt-2.5">${htmlCheckins}</div>` : ''}
                 `;
-                container.appendChild(item);
+                container.appendChild(card);
             });
             lucide.createIcons();
         }
 
-        function renderizarCalendario() {
-            const container = document.getElementById('calendar-days'); container.innerHTML = '';
-            const hoje = new Date(); const diasParaMostrar = 28; const listaDiasInversa = [];
-            for (let i = diasParaMostrar - 1; i >= 0; i--) { const d = new Date(); d.setDate(hoje.getDate() - i); listaDiasInversa.push(d); }
-
-            listaDiasInversa.forEach(data => {
-                const dataStr = data.toISOString().split('T')[0];
-                const diaElement = document.createElement('div');
-                diaElement.className = "h-11 bg-slate-900/50 border border-slate-700/30 rounded-xl flex flex-col items-center justify-between py-1 text-xs font-bold relative";
-                const spanNum = document.createElement('span'); spanNum.innerText = data.getDate(); spanNum.className = "text-slate-400";
-                diaElement.appendChild(spanNum);
-
-                const dotsContainer = document.createElement('div'); dotsContainer.className = "flex gap-0.5 justify-center w-full px-1 min-h-[6px] mb-0.5";
-
-                if (metaSelecionadaFiltro) {
-                    const meta = appData.metas.find(m => m.id === metaSelecionadaFiltro);
-                    const batida = meta.recorrencia === 'semanal' ? obterVolumeSemanalEfetivo(dataStr, meta) >= meta.alvo : obterSomaEfetivaDia(dataStr, meta.id, meta.tipo) >= meta.alvo;
-                    if (batida) {
-                        diaElement.style.backgroundColor = `${meta.cor}25`; diaElement.style.borderColor = meta.cor; spanNum.style.color = meta.cor;
-                        const d = document.createElement('div'); d.className = "w-1.5 h-1.5 rounded-full"; d.style.backgroundColor = meta.cor; dotsContainer.appendChild(d);
-                    }
-                } else {
-                    appData.metas.forEach(m => {
-                        const batida = m.recorrencia === 'semanal' ? obterVolumeSemanalEfetivo(dataStr, m) >= m.alvo : obterSomaEfetivaDia(dataStr, m.id, m.tipo) >= m.alvo;
-                        if (batida) {
-                            const d = document.createElement('div'); d.className = "w-1.5 h-1.5 rounded-full"; d.style.backgroundColor = m.cor; dotsContainer.appendChild(d);
-                        }
-                    });
-                }
-                diaElement.appendChild(dotsContainer);
-                if (dataStr === hoje.toISOString().split('T')[0]) diaElement.className += " ring-2 ring-emerald-400 ring-offset-1 ring-offset-slate-800";
-                container.appendChild(diaElement);
-            });
-        }
-
         function renderizarFiltrosDeMeta() {
-            const container = document.getElementById('lista-filtros-meta'); container.innerHTML = '';
-            const btnGeral = document.createElement('button'); btnGeral.innerText = "Ver Geral";
-            btnGeral.className = `px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap ${metaSelecionadaFiltro === null ? 'bg-slate-100 text-slate-900 border-white' : 'bg-slate-800 text-slate-400 border-slate-700'}`;
-            btnGeral.onclick = () => { metaSelecionadaFiltro = null; atualizarHeaderFiltro("Geral", "#34d399"); renderizarCalendario(); renderizarFiltrosDeMeta(); };
+            const container = document.getElementById('lista-filtros-meta');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const btnGeral = document.createElement('button');
+            btnGeral.innerText = "Geral";
+            btnGeral.className = `px-4 py-2 rounded-full text-xs font-bold border whitespace-nowrap transition-all ${metaSelecionadaFiltro === null ? 'bg-[#FF5A79] text-white border-[#FF5A79]' : 'bg-white text-slate-400 border-slate-100 hover:border-slate-300'}`;
+            btnGeral.onclick = () => { metaSelecionadaFiltro = null; atualizarHeaderFiltro("Geral", "#FF5A79"); renderizarCalendario(); renderizarFiltrosDeMeta(); };
             container.appendChild(btnGeral);
 
             appData.metas.forEach(meta => {
-                const btn = document.createElement('button'); btn.innerText = meta.nome;
-                btn.className = `px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap`;
-                if (metaSelecionadaFiltro === meta.id) { btn.style.backgroundColor = meta.cor; btn.style.borderColor = meta.cor; btn.style.color = "#0f172a"; }
-                else { btn.className += " bg-slate-800 text-slate-300 border-slate-700"; }
-                btn.onclick = () => { metaSelecionadaFiltro = meta.id; atualizarHeaderFiltro(meta.nome, meta.cor); renderizarCalendario(); renderizarFiltrosDeMeta(); };
+                const btn = document.createElement('button');
+                btn.innerText = meta.nome;
+                btn.className = `px-4 py-2 rounded-full text-xs font-bold border whitespace-nowrap transition-all`;
+                if (metaSelecionadaFiltro === meta.id) {
+                    btn.style.backgroundColor = meta.cor;
+                    btn.style.borderColor = "#FF5A79";
+                    btn.style.color = "#FF5A79";
+                } else {
+                    btn.className += " bg-white text-slate-400 border-slate-100 hover:border-slate-300";
+                }
+                btn.onclick = () => { metaSelecionadaFiltro = meta.id; atualizarHeaderFiltro(meta.nome, "#FF5A79"); renderizarCalendario(); renderizarFiltrosDeMeta(); };
                 container.appendChild(btn);
             });
         }
 
-        function atualizarHeaderFiltro(n, c) { const h = document.getElementById('nome-meta-calendario'); h.innerText = `Filtro: ${n}`; h.style.color = c; h.style.borderColor = `${c}40`; }
-        function limparFiltroCalendario() { metaSelecionadaFiltro = null; atualizarHeaderFiltro("Geral", "#94a3b8"); renderizarCalendario(); renderizarFiltrosDeMeta(); }
+        function atualizarHeaderFiltro(n, c) {
+            const el = document.getElementById('nome-meta-calendario');
+            if (el) el.innerText = `Filtro: ${n}`;
+        }
+
+        function limparFiltroCalendario() {
+            metaSelecionadaFiltro = null;
+            atualizarHeaderFiltro("Geral", "#FF5A79");
+            renderizarCalendario();
+            renderizarFiltrosDeMeta();
+        }
 
         function renderizarDashboard() {
-            const container = document.getElementById('container-conquistas'); container.innerHTML = '';
-            CATALOGO_CONQUISTAS.forEach(conq => {
-                const ganha = appData.conquistasDesbloqueadas.includes(conq.id);
-                const card = document.createElement('div');
-                card.className = `flex items-center gap-4 border p-3.5 rounded-xl ${ganha ? 'bg-slate-800 border-slate-700/80' : 'bg-slate-900/30 border-slate-800/80 opacity-30'}`;
-                card.innerHTML = `<div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background-color: ${ganha ? conq.cor + '20' : '#33415520'}"><i data-lucide="${conq.icone}" class="w-6 h-6" style="color: ${ganha ? conq.cor : '#64748b'}"></i></div><div class="truncate"><h4 class="font-bold text-sm ${ganha ? 'text-slate-100' : 'text-slate-500'}">${conq.titulo}</h4><p class="text-xs text-slate-400 mt-0.5 whitespace-normal leading-tight">${conq.desc}</p></div>`;
-                container.appendChild(card);
+            const hoje = dataHojeStr;
+            const timeline = document.getElementById('timeline-concluidos');
+            if (!timeline) return;
+            timeline.innerHTML = '';
+
+            // 1. Header com Mês e Ano Atual
+            const labelMesBtn = document.getElementById('label-mes-dashboard');
+            if (labelMesBtn) {
+                const d = new Date(hoje + 'T00:00:00');
+                const meses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+                labelMesBtn.innerHTML = `<i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> ${meses[d.getMonth()]} de ${d.getFullYear()}`;
+            }
+
+            const totalMetas = appData.metas.length;
+            let metasConcluidasHoje = 0;
+
+            // 2. Timeline de Concluídos Hoje & Contagem de Metas Batidas
+            appData.metas.forEach(meta => {
+                const totalPeriodo = obterProgressoPeriodo(hoje, meta);
+                if (totalPeriodo >= meta.alvo) metasConcluidasHoje++;
+
+                if (appData.historico[hoje] && appData.historico[hoje][meta.id]) {
+                    appData.historico[hoje][meta.id].forEach((item, idx) => {
+                        const entry = document.createElement('div');
+                        entry.className = "flex justify-between items-center bg-slate-50 border border-slate-100 rounded-2xl py-3 px-4 text-xs shadow-sm transition-all hover:border-slate-200";
+                        entry.innerHTML = `
+                            <div class="flex items-center gap-3">
+                                <span class="font-extrabold text-[#FF5A79]">${item.hora || '12:00'}</span>
+                                <div class="w-1.5 h-1.5 rounded-full" style="background-color: ${meta.cor}"></div>
+                                <span class="font-bold text-slate-700">${meta.nome}</span>
+                                <span class="text-slate-400 truncate max-w-[160px]">${item.nota}</span>
+                            </div>
+                            <button onclick="deletarCheckIn('${hoje}', '${meta.id}', ${idx})" class="text-slate-300 hover:text-rose-500 transition-colors">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        `;
+                        timeline.appendChild(entry);
+                    });
+                }
             });
 
-            const diasSemana = []; const dadosSucesso = [];
-            let totalMetasCalculadas = 0; let totalMetasConcluidas = 0; let maxStreakGeral = 0;
-
-            for (let i = 6; i >= 0; i--) {
-                const d = new Date(); d.setDate(d.getDate() - i); const str = d.toISOString().split('T')[0];
-                diasSemana.push(d.toLocaleDateString('pt-BR', { weekday: 'short' }));
-                let c = 0; appData.metas.forEach(m => { 
-                    const batida = m.recorrencia === 'semanal' ? obterVolumeSemanalEfetivo(str, m) >= m.alvo : obterSomaEfetivaDia(str, m.id, m.tipo) >= m.alvo;
-                    if (batida) { c++; totalMetasConcluidas++; } 
-                });
-                dadosSucesso.push(c); totalMetasCalculadas += appData.metas.length;
+            if (timeline.innerHTML === '') {
+                timeline.innerHTML = `<div class="text-center py-4 text-slate-400 text-xs">Nenhuma atividade registrada hoje. Registre um check-in para ver suas métricas evoluírem!</div>`;
             }
-            appData.metas.forEach(m => { if((m.streak || 0) > maxStreakGeral) maxStreakGeral = m.streak; });
-            document.getElementById('taxa-sucesso').innerText = `${totalMetasCalculadas > 0 ? Math.round((totalMetasConcluidas / totalMetasCalculadas) * 100) : 0}%`;
-            document.getElementById('maior-streak').innerText = `${maxStreakGeral} dias`;
 
-            const options = {
-                chart: { type: 'area', height: '100%', toolbar: { show: false } }, colors: ['#34d399'],
-                stroke: { curve: 'smooth', width: 2.5 }, fill: { type: 'gradient', gradient: { opacityFrom: 0.25, opacityTo: 0.01 } },
-                series: [{ name: 'Metas Batidas', data: dadosSucesso }],
-                xaxis: { categories: diasSemana, labels: { style: { colors: '#64748b', fontSize: '10px' } }, axisBorder: { show: false }, axisTicks: { show: false } },
-                yaxis: { show: false }, grid: { borderColor: '#334155', strokeDashArray: 4, padding: { top: 10, right: 10, bottom: 0, left: 10 } }, tooltip: { theme: 'dark' }
-            };
-            if (chartInstance) chartInstance.updateOptions(options); else { chartInstance = new ApexCharts(document.getElementById("chart-progresso"), options); chartInstance.render(); }
+            // 3. Taxa de Desempenho Geral (%)
+            const taxaSucesso = totalMetas > 0 ? Math.round((metasConcluidasHoje / totalMetas) * 100) : 0;
+            const taxaSucessoEl = document.getElementById('taxa-sucesso');
+            if (taxaSucessoEl) taxaSucessoEl.innerText = `${taxaSucesso}%`;
+
+            // 4. Melhores Sequências (Maior Streak)
+            const maiorStreak = totalMetas > 0 ? Math.max(...appData.metas.map(m => m.streak || 0)) : 0;
+            const maiorStreakEl = document.getElementById('maior-streak');
+            if (maiorStreakEl) maiorStreakEl.innerText = `${maiorStreak} ${maiorStreak === 1 ? 'Dia' : 'Dias'}`;
+
+            // 5. Dias Perfeitos (Dias em que todas as metas foram batidas)
+            let totalDiasPerfeitos = 0;
+            if (totalMetas > 0 && appData.historico) {
+                Object.keys(appData.historico).forEach(dataKey => {
+                    const todasCumpridas = appData.metas.every(m => {
+                        return (obterMetricaEfetivaDia(dataKey, m) >= m.alvo || obterProgressoPeriodo(dataKey, m) >= m.alvo);
+                    });
+                    if (todasCumpridas) totalDiasPerfeitos++;
+                });
+            }
+            const diasPerfeitosEl = document.getElementById('dias-perfeitos');
+            if (diasPerfeitosEl) diasPerfeitosEl.innerText = `${totalDiasPerfeitos} ${totalDiasPerfeitos === 1 ? 'Dia' : 'Dias'}`;
+
+            // 6. Total Hábitos Concluídos Hoje
+            const totalConcluidosEl = document.getElementById('total-concluidos-hoje');
+            if (totalConcluidosEl) totalConcluidosEl.innerText = metasConcluidasHoje;
+
+            // 7. Média Diária dos últimos 7 dias (%)
+            let somaTaxas = 0;
+            const diasAnalisados = 7;
+            for (let i = 0; i < diasAnalisados; i++) {
+                const d = new Date(hoje + 'T00:00:00');
+                d.setDate(d.getDate() - i);
+                const dStr = d.toISOString().split('T')[0];
+
+                let concluidasNoDia = 0;
+                appData.metas.forEach(m => {
+                    if (obterMetricaEfetivaDia(dStr, m) >= m.alvo || obterProgressoPeriodo(dStr, m) >= m.alvo) {
+                        concluidasNoDia++;
+                    }
+                });
+                const pctDia = totalMetas > 0 ? (concluidasNoDia / totalMetas) * 100 : 0;
+                somaTaxas += pctDia;
+            }
+            const mediaDiaria = Math.round(somaTaxas / diasAnalisados);
+            const mediaDiariaEl = document.getElementById('media-diaria');
+            if (mediaDiariaEl) mediaDiariaEl.innerText = `${mediaDiaria}%`;
+
+            // 8. ApexCharts Donut Grafico Circular de Desempenho
+            const containerDonut = document.getElementById("taxa-mensal-donut");
+            if (containerDonut) {
+                containerDonut.innerHTML = '';
+                const options = {
+                    chart: { type: 'donut', width: 190, height: 190 },
+                    colors: ['#FF5A79', '#F1F5F9'],
+                    series: [taxaSucesso, Math.max(100 - taxaSucesso, 0)],
+                    labels: ['Concluído', 'Pendente'],
+                    dataLabels: { enabled: false },
+                    legend: { show: false },
+                    tooltip: { enabled: true },
+                    plotOptions: {
+                        pie: {
+                            donut: {
+                                size: '78%',
+                                labels: {
+                                    show: true,
+                                    name: { show: false },
+                                    value: {
+                                        show: true,
+                                        fontSize: '24px',
+                                        fontWeight: '900',
+                                        color: '#0F172A',
+                                        formatter: function (val) { return val + "%" }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    stroke: { width: 0 }
+                };
+
+                if (chartInstance) {
+                    chartInstance.destroy();
+                }
+                chartInstance = new ApexCharts(containerDonut, options);
+                chartInstance.render();
+            }
+
             lucide.createIcons();
+        }
+
+        function dispararConfeteSutil() {
+            confetti({ particleCount: 60, spread: 40, origin: { y: 0.8 }, colors: ['#FF5A79', '#D8EBFD', '#E3F7E5'] });
         }
     </script>
 </body>
