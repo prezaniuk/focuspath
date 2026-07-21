@@ -577,6 +577,7 @@
                 atividades: [
                     { nome: "Exercício Físico / Treino", icone: "🏋️", tipo: "esporte" },
                     { nome: "Caminhada / Corrida", icone: "🏃", tipo: "esporte" },
+                    { nome: "Passeio com o Romeu", icone: "🐶", tipo: "esporte" },
                     { nome: "Ingestão de Água", icone: "💧", tipo: "agua" },
                     { nome: "Sono / Descanso", icone: "😴", tipo: "geral" },
                     { nome: "Alimentação Saudável", icone: "🥗", tipo: "geral" },
@@ -590,6 +591,7 @@
 
         let appData = { metas: [], historico: {}, conquistasDesbloqueadas: [], config: { notificacoesAtivas: true } };
         let metaIdAlvoCheckin = null;
+        let checkinEditandoInfo = null; // Informações do checkin sendo editado: { dataStr, metaId, index }
         let accessToken = null;
         let googleFileId = null;
         let chartInstance = null;
@@ -867,6 +869,7 @@
 
             appData.metas.push({
                 id: 'meta_' + Date.now(),
+                data: dataSelecionadaHoje || dataHojeStr,
                 nome: nome,
                 categoria: categoria,
                 grupo: grupo,
@@ -882,7 +885,7 @@
             databaseUpdated();
             fecharModalNovaMeta();
             document.getElementById('meta-nome').value = '';
-            exibirToast("🎉 Hábito Criado!", `${nome} foi adicionado ao seu FocusPath.`);
+            exibirToast("🎉 Atividade Criada!", `${nome} foi adicionada para ${ (dataSelecionadaHoje || dataHojeStr).split('-').reverse().join('/') }.`);
         }
 
         // --- SISTEMA DE NAVEGAÇÃO E SELEÇÃO DE DIAS (TELA HOJE) ---
@@ -1098,11 +1101,16 @@
                                     <div class="flex items-center gap-2">
                                         <span class="font-bold text-[#FF5A79]">${item.hora || '12:00'}</span>
                                         <span class="font-bold text-slate-800">${meta ? meta.nome : 'Atividade'}</span>
-                                        <span class="text-slate-500">${item.nota || ''}</span>
+                                        <span class="text-slate-500 truncate max-w-[140px]">${item.nota || ''}</span>
                                     </div>
-                                    <button onclick="deletarCheckIn('${dataSelecionadaHistorico}', '${metaId}', ${idx})" class="text-slate-300 hover:text-rose-500 transition-colors">
-                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                    </button>
+                                    <div class="flex items-center gap-1">
+                                        <button onclick="abrirCheckinModal('${metaId}', ${idx}, '${dataSelecionadaHistorico}')" class="text-slate-400 hover:text-blue-500 transition-colors p-0.5" title="Editar KM / Detalhes">
+                                            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                        <button onclick="deletarCheckIn('${dataSelecionadaHistorico}', '${metaId}', ${idx})" class="text-slate-300 hover:text-rose-500 transition-colors p-0.5" title="Excluir">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
                                 </div>
                             `;
                         });
@@ -1295,82 +1303,157 @@
             }
         }
 
-        // --- MODAL DE CHECKIN MÚLTIPLO ---
-        function abrirCheckinModal(metaId) {
+        // --- MODAL DE CHECKIN MÚLTIPLO & EDIÇÃO ---
+        function abrirCheckinModal(metaId, indexEditando = null, dataAlvoParam = null) {
             metaIdAlvoCheckin = metaId;
+            const dataAlvoStr = dataAlvoParam || dataSelecionadaHoje || dataHojeStr;
             const meta = appData.metas.find(m => m.id === metaId);
             const container = document.getElementById('campos-dinamicos-checkin');
-            document.getElementById('modal-checkin-titulo').innerText = `Registrar: ${meta.nome}`;
-            document.getElementById('modal-checkin-titulo').style.color = "#FF5A79";
 
-            container.innerHTML = '';
-            const notaPreviamenteSalva = notaCronoTemporaria || "";
+            if (indexEditando !== null && appData.historico[dataAlvoStr] && appData.historico[dataAlvoStr][metaId] && appData.historico[dataAlvoStr][metaId][indexEditando]) {
+                checkinEditandoInfo = { dataStr: dataAlvoStr, metaId: metaId, index: indexEditando };
+                const reg = appData.historico[dataAlvoStr][metaId][indexEditando];
+                document.getElementById('modal-checkin-titulo').innerText = `Editar: ${meta.nome}`;
+                document.getElementById('modal-checkin-titulo').style.color = "#0288D1";
 
-            if (meta.categoria === 'leitura') {
-                container.innerHTML = `
-                    <div>
-                        <label class="block text-xs text-slate-400 font-bold mb-1">Tempo lido (minutos)</label>
-                        <input type="number" id="checkin-tempo" value="15" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-400 font-bold mb-1">Número de páginas lidas</label>
-                        <input type="number" id="checkin-paginas" placeholder="Ex: 10" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-400 font-bold mb-1">Comentário rápido</label>
-                        <input type="text" id="checkin-anotacao" value="${notaPreviamenteSalva}" placeholder="Opcional: O que achou do capítulo?" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
-                    </div>
-                `;
-            } else if (meta.categoria === 'esporte') {
-                container.innerHTML = `
-                    <div>
-                        <label class="block text-xs text-slate-400 font-bold mb-1">Qual esporte praticou?</label>
-                        <input type="text" id="checkin-nota" placeholder="Ex: Corrida, Ciclismo, Futebol..." class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-400 font-bold mb-1">Duração (minutos)</label>
-                        <input type="number" id="checkin-tempo" placeholder="Ex: 45" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-400 font-bold mb-1">Distância percorrida (KM)</label>
-                        <input type="number" step="0.1" id="checkin-km" placeholder="Ex: 5.2" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-400 font-bold mb-1">Calorias estimadas (kcal)</label>
-                        <input type="number" id="checkin-calorias" placeholder="Ex: 350" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-400 font-bold mb-1">Comentário rápido</label>
-                        <input type="text" id="checkin-anotacao" value="${notaPreviamenteSalva}" placeholder="Opcional: Como foi o treino?" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
-                    </div>
-                `;
-            } else if (meta.categoria === 'agua') {
-                container.innerHTML = `
-                    <div>
-                        <label class="block text-xs text-slate-400 font-bold mb-1">Quantidade de água (ml)</label>
-                        <input type="number" id="checkin-qtd" placeholder="Ex: 600" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-400 font-bold mb-1">Nota (opcional)</label>
-                        <input type="text" id="checkin-nota" value="${notaPreviamenteSalva}" placeholder="Ex: Garrafa da manhã" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
-                    </div>
-                `;
+                container.innerHTML = '';
+                if (meta.categoria === 'leitura') {
+                    container.innerHTML = `
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Tempo lido (minutos)</label>
+                            <input type="number" id="checkin-tempo" value="${reg.tempo || 15}" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Número de páginas lidas</label>
+                            <input type="number" id="checkin-paginas" value="${reg.paginas || ''}" placeholder="Ex: 10" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Comentário rápido</label>
+                            <input type="text" id="checkin-anotacao" value="${reg.nota ? reg.nota.replace(/^Leu.*págs\)\s*-\s*/, '') : ''}" placeholder="Opcional: O que achou do capítulo?" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                    `;
+                } else if (meta.categoria === 'esporte') {
+                    const notaRaw = reg.nota || '';
+                    const modalidadeExt = notaRaw.split(':')[0] || meta.nome;
+                    const comentarioExt = notaRaw.includes(' - ') ? notaRaw.split(' - ')[1] : '';
+                    container.innerHTML = `
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Qual esporte / atividade praticou?</label>
+                            <input type="text" id="checkin-nota" value="${modalidadeExt}" placeholder="Ex: Corrida, Caminhada, Ciclismo..." class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Distância percorrida (KM)</label>
+                            <input type="number" step="0.1" id="checkin-km" value="${reg.km !== undefined ? reg.km : ''}" placeholder="Ex: 5.2" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none font-extrabold text-blue-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Duração (minutos)</label>
+                            <input type="number" id="checkin-tempo" value="${reg.tempo || ''}" placeholder="Ex: 45" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Calorias estimadas (kcal)</label>
+                            <input type="number" id="checkin-calorias" value="${reg.calorias || ''}" placeholder="Ex: 350" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Comentário rápido</label>
+                            <input type="text" id="checkin-anotacao" value="${comentarioExt}" placeholder="Opcional: Como foi o treino?" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                    `;
+                } else if (meta.categoria === 'agua') {
+                    container.innerHTML = `
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Quantidade de água (ml)</label>
+                            <input type="number" id="checkin-qtd" value="${reg.qtd || ''}" placeholder="Ex: 600" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none font-bold text-cyan-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Nota (opcional)</label>
+                            <input type="text" id="checkin-nota" value="${reg.nota ? reg.nota.replace(/^\d+ ml de água\s*-\s*/, '') : ''}" placeholder="Ex: Garrafa da manhã" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = `
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Anotação do Check-in</label>
+                            <input type="text" id="checkin-nota" value="${reg.nota || ''}" placeholder="Ex: Realizado com sucesso!" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                    `;
+                }
             } else {
-                container.innerHTML = `
-                    <div>
-                        <label class="block text-xs text-slate-400 font-bold mb-1">Anotação do Check-in</label>
-                        <input type="text" id="checkin-nota" value="${notaPreviamenteSalva}" placeholder="Ex: Realizado com sucesso!" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
-                    </div>
-                `;
+                checkinEditandoInfo = null;
+                document.getElementById('modal-checkin-titulo').innerText = `Registrar: ${meta.nome}`;
+                document.getElementById('modal-checkin-titulo').style.color = "#FF5A79";
+
+                container.innerHTML = '';
+                const notaPreviamenteSalva = notaCronoTemporaria || "";
+
+                if (meta.categoria === 'leitura') {
+                    container.innerHTML = `
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Tempo lido (minutos)</label>
+                            <input type="number" id="checkin-tempo" value="15" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Número de páginas lidas</label>
+                            <input type="number" id="checkin-paginas" placeholder="Ex: 10" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Comentário rápido</label>
+                            <input type="text" id="checkin-anotacao" value="${notaPreviamenteSalva}" placeholder="Opcional: O que achou do capítulo?" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                    `;
+                } else if (meta.categoria === 'esporte') {
+                    container.innerHTML = `
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Qual esporte / atividade praticou?</label>
+                            <input type="text" id="checkin-nota" value="${meta.nome}" placeholder="Ex: Corrida, Caminhada, Ciclismo..." class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Distância percorrida (KM)</label>
+                            <input type="number" step="0.1" id="checkin-km" placeholder="Ex: 5.2" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none font-bold text-blue-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Duração (minutos)</label>
+                            <input type="number" id="checkin-tempo" placeholder="Ex: 45" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Calorias estimadas (kcal)</label>
+                            <input type="number" id="checkin-calorias" placeholder="Ex: 350" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Comentário rápido</label>
+                            <input type="text" id="checkin-anotacao" value="${notaPreviamenteSalva}" placeholder="Opcional: Como foi o treino?" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                    `;
+                } else if (meta.categoria === 'agua') {
+                    container.innerHTML = `
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Quantidade de água (ml)</label>
+                            <input type="number" id="checkin-qtd" placeholder="Ex: 600" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none font-bold text-cyan-600">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Nota (opcional)</label>
+                            <input type="text" id="checkin-nota" value="${notaPreviamenteSalva}" placeholder="Ex: Garrafa da manhã" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = `
+                        <div>
+                            <label class="block text-xs text-slate-400 font-bold mb-1">Anotação do Check-in</label>
+                            <input type="text" id="checkin-nota" value="${notaPreviamenteSalva}" placeholder="Ex: Realizado com sucesso!" class="w-full bg-slate-50 border border-slate-100 rounded-2xl px-4 py-3 text-sm focus:outline-none">
+                        </div>
+                    `;
+                }
             }
 
             document.getElementById('modal-checkin').classList.remove('hidden');
         }
 
-        function fecharModalCheckin() { document.getElementById('modal-checkin').classList.add('hidden'); }
+        function fecharModalCheckin() { 
+            checkinEditandoInfo = null;
+            document.getElementById('modal-checkin').classList.add('hidden'); 
+        }
 
         function registrarSubmissaoCheckin() {
-            const dataAlvoStr = dataSelecionadaHoje || dataHojeStr;
+            const dataAlvoStr = (checkinEditandoInfo ? checkinEditandoInfo.dataStr : (dataSelecionadaHoje || dataHojeStr));
             const meta = appData.metas.find(m => m.id === metaIdAlvoCheckin);
             const horaAtual = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -1380,6 +1463,9 @@
             const progressoAntes = obterProgressoPeriodo(dataAlvoStr, meta);
 
             let dadoscheckin = { hora: horaAtual };
+            if (checkinEditandoInfo && appData.historico[dataAlvoStr][metaIdAlvoCheckin][checkinEditandoInfo.index]) {
+                dadoscheckin.hora = appData.historico[dataAlvoStr][metaIdAlvoCheckin][checkinEditandoInfo.index].hora || horaAtual;
+            }
 
             if (meta.categoria === 'leitura') {
                 dadoscheckin.tempo = parseInt(document.getElementById('checkin-tempo').value) || 0;
@@ -1401,7 +1487,14 @@
                 dadoscheckin.nota = document.getElementById('checkin-nota').value.trim() || "Objetivo cumprido";
             }
 
-            appData.historico[dataAlvoStr][metaIdAlvoCheckin].push(dadoscheckin);
+            if (checkinEditandoInfo !== null) {
+                appData.historico[dataAlvoStr][metaIdAlvoCheckin][checkinEditandoInfo.index] = dadoscheckin;
+                checkinEditandoInfo = null;
+                exibirToast("✏️ Registro Editado!", "Os dados do seu treino/atividade foram atualizados.");
+            } else {
+                appData.historico[dataAlvoStr][metaIdAlvoCheckin].push(dadoscheckin);
+            }
+
             databaseUpdated();
             fecharModalCheckin();
             
@@ -1646,9 +1739,36 @@
         function renderizarListaMetas() {
             const container = document.getElementById('lista-metas');
             const dataAlvoStr = dataSelecionadaHoje || dataHojeStr;
+            if (!container) return;
             container.innerHTML = '';
 
-            appData.metas.forEach(meta => {
+            // Metas vinculadas ao dia selecionado ou metas legadas
+            const metasDoDia = appData.metas.filter(m => m.data === dataAlvoStr || (!m.data && dataAlvoStr === dataHojeStr));
+
+            if (metasDoDia.length === 0) {
+                const dateParts = dataAlvoStr.split('-');
+                const dataFormatada = `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`;
+
+                container.innerHTML = `
+                    <div class="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm text-center space-y-3">
+                        <div class="w-12 h-12 bg-[#FF5A79]/10 rounded-full flex items-center justify-center mx-auto text-xl text-[#FF5A79]">🎯</div>
+                        <h4 class="font-extrabold text-sm text-slate-800">Sem atividades para ${dataFormatada}</h4>
+                        <p class="text-xs text-slate-400 max-w-xs mx-auto">Adicione as atividades que planeja realizar neste dia ou copie do dia anterior.</p>
+                        <div class="flex flex-wrap gap-2 justify-center pt-2">
+                            <button onclick="copiarMetasDiaAnterior('${dataAlvoStr}')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold px-3.5 py-2 rounded-full transition-all flex items-center gap-1.5">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar de Ontem
+                            </button>
+                            <button onclick="abrirModalNovaMeta()" class="bg-[#FF5A79] hover:bg-[#E04E6A] text-white text-xs font-extrabold px-4 py-2 rounded-full transition-all flex items-center gap-1.5 shadow-md shadow-[#FF5A79]/20">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i> Nova Atividade
+                            </button>
+                        </div>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            metasDoDia.forEach(meta => {
                 const totalHoje = obterMetricaEfetivaDia(dataAlvoStr, meta);
                 const totalPeriodo = obterProgressoPeriodo(dataAlvoStr, meta);
                 const concluida = totalPeriodo >= meta.alvo;
@@ -1668,26 +1788,26 @@
                 }
 
                 const card = document.createElement('div');
-                card.className = `relative overflow-hidden rounded-[24px] p-5 shadow-sm border border-slate-100/40 flex justify-between items-center transition-all cursor-pointer`;
+                card.className = `relative overflow-hidden rounded-[24px] p-5 shadow-sm border border-slate-100/40 flex justify-between items-center transition-all`;
                 card.style.backgroundColor = meta.cor;
 
                 card.innerHTML = `
                     <div class="progress-bg absolute top-0 left-0 bottom-0 bg-[#29B6F6]/15 z-0" style="width: ${progressPercentage}%"></div>
 
-                    <div class="relative z-10 flex items-center gap-4" onclick="abrirCronometro('${meta.id}')">
-                        <div class="w-12 h-12 bg-white/90 rounded-2xl flex items-center justify-center text-2xl shadow-sm">
+                    <div class="relative z-10 flex items-center gap-3.5 flex-1 cursor-pointer" onclick="abrirCronometro('${meta.id}')">
+                        <div class="w-12 h-12 bg-white/90 rounded-2xl flex items-center justify-center text-2xl shadow-sm shrink-0">
                             ${meta.icone || (meta.categoria === 'leitura' ? '📚' : meta.categoria === 'esporte' ? '🏃' : meta.categoria === 'agua' ? '💧' : '🎯')}
                         </div>
-                        <div>
-                            <h3 class="font-extrabold text-slate-800 text-sm leading-tight">${meta.nome}</h3>
+                        <div class="min-w-0 flex-1">
+                            <h3 class="font-extrabold text-slate-800 text-sm leading-tight truncate">${meta.nome}</h3>
                             <span class="inline-block mt-1 bg-white/75 text-slate-600 font-bold text-[10px] px-2 py-0.5 rounded-full border border-slate-100/50">${subtext}</span>
                         </div>
                     </div>
 
-                    <div class="relative z-10 flex items-center gap-3">
-                        <span class="text-[10px] text-amber-600 font-bold flex items-center gap-0.5">
-                            <i data-lucide="flame" class="w-3.5 h-3.5 fill-amber-500"></i> ${meta.streak || 0} ${meta.recorrencia === 'semanal' ? 'Sem' : meta.recorrencia === 'mensal' ? 'Mês' : 'Dia'}
-                        </span>
+                    <div class="relative z-10 flex items-center gap-2 shrink-0">
+                        <button onclick="deletarMeta('${meta.id}')" title="Remover atividade do dia" class="w-8 h-8 rounded-full flex items-center justify-center bg-white/60 hover:bg-white text-slate-400 hover:text-rose-500 transition-all">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
                         <button onclick="abrirCheckinModal('${meta.id}')" class="w-10 h-10 rounded-full flex items-center justify-center bg-white text-emerald-500 border border-slate-100 shadow-sm transition-all hover:scale-105">
                             <i data-lucide="${concluida ? 'check' : 'plus'}" class="w-5 h-5"></i>
                         </button>
@@ -1696,6 +1816,39 @@
                 container.appendChild(card);
             });
             lucide.createIcons();
+        }
+
+        function copiarMetasDiaAnterior(dataAlvoStr) {
+            const dataRefObj = new Date(dataAlvoStr + 'T00:00:00');
+            dataRefObj.setDate(dataRefObj.getDate() - 1);
+            const dataOntemStr = dataRefObj.toISOString().split('T')[0];
+
+            const metasOntem = appData.metas.filter(m => m.data === dataOntemStr || (!m.data && dataOntemStr === dataHojeStr));
+            
+            if (metasOntem.length === 0) {
+                exibirToast("ℹ️ Sem atividades anteriores", "Não foram encontradas atividades no dia anterior para copiar.");
+                return;
+            }
+
+            metasOntem.forEach(m => {
+                appData.metas.push({
+                    ...m,
+                    id: 'meta_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                    data: dataAlvoStr,
+                    streak: 0
+                });
+            });
+
+            databaseUpdated();
+            exibirToast("✨ Copiado com Sucesso!", `${metasOntem.length} atividades copiadas para ${dataAlvoStr.split('-').reverse().join('/')}.`);
+        }
+
+        function deletarMeta(metaId) {
+            if (confirm("Deseja remover esta atividade do seu dia?")) {
+                appData.metas = appData.metas.filter(m => m.id !== metaId);
+                databaseUpdated();
+                exibirToast("🗑️ Atividade Removida", "A atividade foi removida.");
+            }
         }
 
         function renderizarFiltrosDeMeta() {
@@ -1768,11 +1921,16 @@
                                 <span class="font-extrabold text-[#FF5A79]">${item.hora || '12:00'}</span>
                                 <div class="w-1.5 h-1.5 rounded-full" style="background-color: ${meta.cor}"></div>
                                 <span class="font-bold text-slate-700">${meta.nome}</span>
-                                <span class="text-slate-400 truncate max-w-[160px]">${item.nota}</span>
+                                <span class="text-slate-400 truncate max-w-[140px]">${item.nota}</span>
                             </div>
-                            <button onclick="deletarCheckIn('${hoje}', '${meta.id}', ${idx})" class="text-slate-300 hover:text-rose-500 transition-colors">
-                                <i data-lucide="trash-2" class="w-4 h-4"></i>
-                            </button>
+                            <div class="flex items-center gap-1">
+                                <button onclick="abrirCheckinModal('${meta.id}', ${idx}, '${hoje}')" class="text-slate-400 hover:text-blue-500 transition-colors p-1" title="Editar KM / Detalhes">
+                                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="deletarCheckIn('${hoje}', '${meta.id}', ${idx})" class="text-slate-300 hover:text-rose-500 transition-colors p-1" title="Excluir">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
                         `;
                         timeline.appendChild(entry);
                     });
